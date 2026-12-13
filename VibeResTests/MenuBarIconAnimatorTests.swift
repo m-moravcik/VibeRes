@@ -135,9 +135,9 @@ struct MenuBarIconAnimatorTests {
     }
 
     /// The store lists active displays only, and an asleep display is not
-    /// one: the no-mistakes gate runs on the owner's Mac, where this test
-    /// failed with the screen asleep. Skipped then, as the CLI integration
-    /// tests do, rather than failing for the environment.
+    /// one: a local run on the owner's Mac failed here with the screen
+    /// asleep. Skipped then, as the CLI integration tests do, rather than
+    /// failing for the environment.
     nonisolated private static let hasActiveDisplay: Bool = {
         var count: UInt32 = 0
         return CGGetActiveDisplayList(0, nil, &count) == .success && count > 0
