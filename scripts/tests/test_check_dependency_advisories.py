@@ -2,8 +2,8 @@
 is evaluated, ordinary comparisons work, and any format the script does not
 understand fails the run instead of passing it.
 
-The fixture is a reduced copy of Sparkle's published advisory feed (only the
-fields the script reads). Run: python3 -m unittest discover -s scripts/tests
+The fixture is a reduced copy of Sparkle's published advisory feed (some
+fields dropped, the rest as published). Run: python3 -m unittest discover -s scripts/tests
 """
 
 import importlib.util
@@ -20,7 +20,31 @@ advisories = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(advisories)
 
 FEED = json.loads((HERE / "sparkle-advisories-2026-12-15.json").read_text())
-MITIGATED = "    SUAllowsPackageUpdates: false\n"
+PROJECT = (HERE.parent.parent / "project.yml").read_text()
+APP_ONLY = """targets:
+  VibeRes:
+    type: application
+    info:
+      path: VibeRes/Info.plist
+      properties:
+        SUFeedURL: https://example.invalid/appcast.xml
+        SUAllowsPackageUpdates: false
+  VibeResUITests:
+    type: bundle.ui-testing
+"""
+OTHER_TARGET_ONLY = """targets:
+  VibeRes:
+    type: application
+    info:
+      properties:
+        SUFeedURL: https://example.invalid/appcast.xml
+  VibeResUITests:
+    type: bundle.ui-testing
+    info:
+      properties:
+        SUAllowsPackageUpdates: false
+"""
+MITIGATED = APP_ONLY
 
 
 def entry(version_range, patched="2.11.0", ghsa="GHSA-test"):
@@ -60,6 +84,15 @@ class RealFeed(unittest.TestCase):
     def test_2_11_0_is_clear_with_the_package_mitigation(self):
         self.assertEqual(run(FEED, "2.11.0"), ([], []))
 
+    def test_real_project_file_carries_the_mitigation(self):
+        self.assertEqual(run(FEED, "2.11.0", project=PROJECT), ([], []))
+
+    def test_mitigation_on_another_target_does_not_count(self):
+        hits, unevaluated = run(FEED, "2.11.0", project=OTHER_TARGET_ONLY)
+        self.assertEqual(unevaluated, [])
+        self.assertEqual(len(hits), 1)
+        self.assertIn("SUAllowsPackageUpdates", hits[0])
+
     def test_2_11_0_fails_when_the_package_mitigation_is_missing(self):
         hits, unevaluated = run(FEED, "2.11.0", project="")
         self.assertEqual(unevaluated, [])
@@ -90,7 +123,7 @@ class Comparisons(unittest.TestCase):
                 self.assertEqual(bool(hits), expected)
 
     def test_all_range_pin_at_or_after_patch_is_clear(self):
-        feed = [entry("All", "2.11 (mitigations)")]
+        feed = [entry("All", "2.11")]
         self.assertEqual(run(feed, "2.11.0"), ([], []))
         self.assertEqual(run(feed, "2.12.0"), ([], []))
         self.assertEqual(len(run(feed, "2.10.9")[0]), 1)
@@ -109,8 +142,25 @@ class UnknownFormatNeverPasses(unittest.TestCase):
         self.assertEqual(hits, [])
         self.assertEqual(len(unevaluated), 1)
 
+    def test_all_accepts_only_the_recorded_patch_note(self):
+        note = "2.11 (and follow mitigations section)"
+        self.assertEqual(run([entry("All", note, ghsa="GHSA-gcjm-h3jh-p2vc")], "2.11.0"), ([], []))
+        _, unevaluated = run([entry("All", note, ghsa="GHSA-other")], "2.11.0")
+        self.assertEqual(len(unevaluated), 1)
+
+    def test_withdrawal_needs_a_timestamp(self):
+        withdrawn = dict(entry("<= 99.0"), withdrawn_at="2026-01-02T03:04:05Z")
+        self.assertEqual(run([withdrawn], "2.11.0"), ([], []))
+        for bad in ["false", "yes", 0, True, ""]:
+            with self.subTest(bad=bad):
+                hits, unevaluated = run([dict(entry("<= 99.0"), withdrawn_at=bad)], "2.11.0")
+                self.assertEqual((hits, len(unevaluated)), ([], 1))
+
     def test_all_with_unsupported_patch_is_unevaluated(self):
-        for patched in ["no fix yet", None, "2.10.2, 2.11.1", "2.11-beta.2", "2.11.0-beta.2"]:
+        for patched in [
+            "no fix yet", None, "2.10.2, 2.11.1", "2.11-beta.2", "2.11.0-beta.2",
+            "2.10.2 (2.11 users need 2.11.1)", "2.11 (and follow mitigations section)",
+        ]:
             with self.subTest(patched=patched):
                 _, unevaluated = run([entry("All", patched)], "2.11.0")
                 self.assertEqual(len(unevaluated), 1)

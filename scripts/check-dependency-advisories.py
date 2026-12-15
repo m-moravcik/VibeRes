@@ -98,13 +98,20 @@ def holds(version: tuple[int, ...], operator: str, bound: tuple[int, ...]) -> bo
     }[operator]
 
 
-# "2.11" or "2.11.0", optionally followed by one parenthesised note. Anything
-# else ("2.10.2, 2.11.1", "2.11-beta") is a patch condition we do not model.
-PATCH_FORM = re.compile(r"\s*([0-9]+(?:\.[0-9]+)*)\s*(\([^()]*\))?\s*")
+# A bare "2.11" / "2.11.0", optionally followed by one parenthesised note. The
+# note is only understood when it is exactly the one recorded for that
+# advisory in PATCH_NOTES; any other condition may change who is fixed.
+PATCH_FORM = re.compile(r"\s*([0-9]+(?:\.[0-9]+)*)\s*(?:\(([^()]*)\))?\s*")
+PATCH_NOTES = {
+    "GHSA-gcjm-h3jh-p2vc": "and follow mitigations section",
+}
 
 
 def covers(
-    version: tuple[int, ...], version_range: str, patched_versions: str | None = None
+    version: tuple[int, ...],
+    version_range: str,
+    patched_versions: str | None = None,
+    understood_note: str | None = None,
 ) -> bool:
     """Whether the advisory's range includes the version.
 
@@ -115,6 +122,8 @@ def covers(
     """
     if version_range.strip().lower() == "all":
         match = PATCH_FORM.fullmatch(patched_versions or "")
+        if match and match.group(2) is not None and match.group(2).strip() != understood_note:
+            match = None
         if not match:
             raise Unevaluable(
                 f"range 'All' with unsupported patched version: {patched_versions!r}"
@@ -124,8 +133,32 @@ def covers(
     return all(holds(version, operator, bound) for operator, bound in clauses)
 
 
+def app_info_properties(project_text: str) -> dict[str, str]:
+    """The VibeRes app target's info.properties out of project.yml.
+
+    Scoped to that one target: a setting on the UI-test target or anywhere else
+    does not configure the shipped app's updater.
+    """
+    target = re.search(
+        r"^targets:\n(?:.*\n)*?  VibeRes:\n((?:(?:    .*)?\n)*)", project_text, re.M
+    )
+    if not target:
+        return {}
+    info = re.search(r"^    info:\n(?:(?:      .*)?\n)*?      properties:\n((?:(?:        .*)?\n)*)", target.group(1), re.M)
+    if not info:
+        return {}
+    properties: dict[str, str] = {}
+    for line in info.group(1).splitlines():
+        if pair := re.fullmatch(r"        ([A-Za-z0-9_]+):\s*(\S.*?)\s*", line):
+            properties[pair.group(1)] = pair.group(2)
+    return properties
+
+
 def has_setting(project_text: str, key: str, value: str) -> bool:
-    return re.search(rf"^\s*{re.escape(key)}:\s*{re.escape(value)}\s*$", project_text, re.M) is not None
+    return app_info_properties(project_text).get(key) == value
+
+
+WITHDRAWN_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})")
 
 
 def evaluate(
@@ -140,9 +173,13 @@ def evaluate(
         if not isinstance(advisory, dict) or not isinstance(advisory.get("ghsa_id"), str):
             unevaluated.append(f"  entry without a ghsa_id: {str(advisory)[:80]!r}")
             continue
-        if advisory.get("withdrawn_at"):
-            continue
         ghsa = advisory["ghsa_id"]
+        withdrawn = advisory.get("withdrawn_at")
+        if withdrawn is not None:
+            if isinstance(withdrawn, str) and WITHDRAWN_AT.fullmatch(withdrawn):
+                continue
+            unevaluated.append(f"  {ghsa}: unrecognised withdrawn_at {withdrawn!r}")
+            continue
         vulnerabilities = advisory.get("vulnerabilities")
         if not isinstance(vulnerabilities, list) or not vulnerabilities:
             unevaluated.append(f"  {ghsa}: lists no vulnerable package or range")
@@ -159,7 +196,12 @@ def evaluate(
                 continue
             patched = vulnerability.get("patched_versions")
             try:
-                covered = covers(version, version_range, patched if isinstance(patched, str) else None)
+                covered = covers(
+                    version,
+                    version_range,
+                    patched if isinstance(patched, str) else None,
+                    PATCH_NOTES.get(ghsa),
+                )
             except Unevaluable as error:
                 unevaluated.append(f"  {ghsa}: {error}")
                 continue
@@ -258,9 +300,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: could not fetch advisories for {repo}: {error}", file=sys.stderr)
             return 1
 
-        if not isinstance(advisories, list):
-            print(f"error: advisories for {repo} are not a JSON list", file=sys.stderr)
-            return 1
         print(f"{repo} pinned at {version_text}: {len(advisories)} advisories published")
         repo_hits, repo_unevaluated = evaluate(
             advisories, version, (REPO_ROOT / "project.yml").read_text()
