@@ -377,7 +377,7 @@ func cmdProfileApply(_ name: String) {
         switch o.status {
         case .applied: icon = "✓"
         case .alreadyApplied: icon = "="
-        case .appliedWithFallback: icon = "~"; hadProblem = true
+        case .appliedWithFallback, .alreadyRunningFallback: icon = "~"; hadProblem = true
         case .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: icon = "✗"; hadProblem = true
         }
         print("  \(icon) \(o.summary)")
