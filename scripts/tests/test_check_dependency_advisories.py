@@ -3,7 +3,7 @@ is evaluated, ordinary comparisons work, and any format the script does not
 understand fails the run instead of passing it.
 
 The fixture is a reduced copy of Sparkle's published advisory feed (some
-fields dropped, the rest as published). Run: python3 -m unittest discover -s scripts/tests
+fields dropped, summaries shortened). Run: python3 -m unittest discover -s scripts/tests
 """
 
 import importlib.util
@@ -151,7 +151,7 @@ class UnknownFormatNeverPasses(unittest.TestCase):
     def test_withdrawal_needs_a_timestamp(self):
         withdrawn = dict(entry("<= 99.0"), withdrawn_at="2026-01-02T03:04:05Z")
         self.assertEqual(run([withdrawn], "2.11.0"), ([], []))
-        for bad in ["false", "yes", 0, True, ""]:
+        for bad in ["false", "yes", 0, True, "", "2026-02-30T12:00:00Z", "2026-01-02T...Z", "2026-01-02", "2026-01-02T03:04:05"]:
             with self.subTest(bad=bad):
                 hits, unevaluated = run([dict(entry("<= 99.0"), withdrawn_at=bad)], "2.11.0")
                 self.assertEqual((hits, len(unevaluated)), ([], 1))
@@ -190,6 +190,9 @@ class UnknownFormatNeverPasses(unittest.TestCase):
     def test_main_rejects_a_feed_that_is_not_a_list(self):
         self.assertEqual(exit_code({}), 1)
         self.assertEqual(exit_code({"message": "Not Found"}), 1)
+        for scalar in [None, 0, True, "text"]:
+            with self.subTest(scalar=scalar):
+                self.assertEqual(exit_code(scalar), 1)
 
     def test_main_rejects_an_unreadable_feed_file(self):
         self.assertEqual(advisories.main(["--advisories-file", "/nonexistent/feed.json"]), 1)

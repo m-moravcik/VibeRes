@@ -30,6 +30,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -158,7 +159,16 @@ def has_setting(project_text: str, key: str, value: str) -> bool:
     return app_info_properties(project_text).get(key) == value
 
 
-WITHDRAWN_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})")
+def is_timestamp(text: str) -> bool:
+    """A real date and time with a UTC marker or offset, as GitHub writes
+    withdrawn_at. Z is rewritten because fromisoformat only takes it from 3.11."""
+    if not re.fullmatch(r".+T.+(Z|[+-][0-9]{2}:[0-9]{2})", text):
+        return False
+    try:
+        datetime.fromisoformat(re.sub(r"Z$", "+00:00", text))
+    except ValueError:
+        return False
+    return True
 
 
 def evaluate(
@@ -176,7 +186,7 @@ def evaluate(
         ghsa = advisory["ghsa_id"]
         withdrawn = advisory.get("withdrawn_at")
         if withdrawn is not None:
-            if isinstance(withdrawn, str) and WITHDRAWN_AT.fullmatch(withdrawn):
+            if isinstance(withdrawn, str) and is_timestamp(withdrawn):
                 continue
             unevaluated.append(f"  {ghsa}: unrecognised withdrawn_at {withdrawn!r}")
             continue
@@ -300,7 +310,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: could not fetch advisories for {repo}: {error}", file=sys.stderr)
             return 1
 
-        print(f"{repo} pinned at {version_text}: {len(advisories)} advisories published")
+        count = len(advisories) if isinstance(advisories, list) else "invalid"
+        print(f"{repo} pinned at {version_text}: {count} advisories published")
         repo_hits, repo_unevaluated = evaluate(
             advisories, version, (REPO_ROOT / "project.yml").read_text()
         )
