@@ -152,6 +152,8 @@ struct CLICommandsTests {
         )
         #expect(outcome.exitCode == 1)
         #expect(!wrote)
+        let r = CLICommands.report(outcome, displayName: "Built-in", requested: "1800x1169", describe: { _ in "" })
+        #expect(r == CLICommands.SetReport(stdout: nil, stderr: "error: no mode listed for Built-in", exitCode: 1))
     }
 
     // MARK: what the command prints and exits with

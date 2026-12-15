@@ -58,9 +58,9 @@ enum CLICommands {
     ) -> SetReport {
         switch outcome {
         case .noMode:
-            return SetReport(stdout: nil, stderr: "error: no mode listed for \(displayName)", exitCode: 1)
+            return SetReport(stdout: nil, stderr: "error: no mode listed for \(displayName)", exitCode: outcome.exitCode)
         case .failed(let text):
-            return SetReport(stdout: nil, stderr: "error: \(text)", exitCode: 1)
+            return SetReport(stdout: nil, stderr: "error: \(text)", exitCode: outcome.exitCode)
         case .applied(let mode, let fallbacks):
             let warning = fallbacks.isEmpty
                 ? nil

@@ -60,8 +60,9 @@ struct ProfileStoreLimitsTests {
     }
 }
 
-/// A 201st profile used to be saved and reported as saved, then cut off by
-/// the next load with the file copied aside. The store now refuses it.
+/// The limit is enforced when a profile is added, apart from `capped`, which
+/// only trims a file read from disk: trimming alone would accept the profile,
+/// report success, and drop it at the next load.
 @Suite("Profile limit on save")
 @MainActor
 struct ProfileLimitOnSaveTests {
@@ -193,5 +194,12 @@ struct ProfileLimitOnSaveTests {
         let translated = slovak.localizedString(forKey: message, value: missing, table: nil)
         #expect(translated != missing && translated != message)
         #expect(translated.contains("200"))
+    }
+
+    @Test("Onboarding shows the limit text for the refusal, not its generic failure text")
+    func onboardingNamesTheLimit() {
+        let limit = FirstProfileSaver.problemText(for: .rejectedTooManyProfiles)
+        #expect(limit == ProfileStore.profileLimitMessage)
+        #expect(FirstProfileSaver.problemText(for: .failedToSave) != limit)
     }
 }
