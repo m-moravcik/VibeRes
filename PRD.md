@@ -258,9 +258,12 @@ room to negotiate.
   Explicit Revert ends that confirmation. A newer action (a profile,
   auto-apply, Make main display) ends it only when it changes something, so
   an unsuccessful or unchanged action keeps the original safety net. A click
-  on the mode already in use does nothing at all. A change whose display has no
-  readable current mode is re-read once and otherwise refused before anything
-  is switched, so no older Revert or countdown is left in charge of it.
+  on the mode already in use does nothing at all. A hand-picked size on a
+  display whose current mode is unreadable is re-read once and otherwise
+  refused before anything is switched, so no older Revert or countdown is left
+  in charge of it; a profile refuses such a display at once. The refresh right
+  after a write never drops the new entry for a display the list briefly
+  omits; only a later refresh that still lacks it does.
 - Sizes picked while a countdown runs are one trial: the countdown restarts,
   **Keep** makes every pick of the trial permanent, and the timeout or Revert
   takes each display back to its mode from before the trial.

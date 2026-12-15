@@ -12,14 +12,15 @@ import Testing
 @Suite("Profile apply with a rate ceiling and an unreadable current mode")
 @MainActor
 struct ProfileCeilingApplyTests {
+    /// Real modes of the main display, one per size. Which rates they carry
+    /// is the Mac's business; nothing below depends on it.
     private func realModes() throws -> [CGDisplayMode] {
         let all = try #require(CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode])
         var distinct: [CGDisplayMode] = []
-        for mode in all.sorted(by: { ($0.refreshHz ?? 0) > ($1.refreshHz ?? 0) })
-        where mode.refreshHz != nil && !distinct.contains(where: { $0.width == mode.width && $0.height == mode.height }) {
+        for mode in all where !distinct.contains(where: { $0.width == mode.width && $0.height == mode.height }) {
             distinct.append(mode)
         }
-        try #require(distinct.count >= 2, "need two differently-sized modes with a known rate")
+        try #require(distinct.count >= 2, "need two differently-sized modes")
         return distinct
     }
 
@@ -74,11 +75,11 @@ struct ProfileCeilingApplyTests {
     @Test("When every listed mode is over the limit, apply and preview skip, write nothing and name the limit")
     func skipNamesLimit() throws {
         let modes = try realModes()
-        // Saved at 1 Hz, so the limit is 1 Hz whatever the display runs at
-        // and no real mode (all faster) is allowed.
+        // Saved at 1 Hz, so the limit is 1 Hz. The only mode on offer is not
+        // the running one, so whether its rate is reported or not it cannot be
+        // shown to be within the limit.
         let entry = flexible(modes[0], hz: 1)
-        let running = modes[1]
-        let display = DisplayInfo(id: 101, name: "TV", isMain: false, modes: modes, currentMode: running, groups: [])
+        let display = DisplayInfo(id: 101, name: "TV", isMain: false, modes: [modes[0]], currentMode: modes[1], groups: [])
         let r = rig()
 
         let result = r.store.applyDetailed(profile(entry), displays: [display])

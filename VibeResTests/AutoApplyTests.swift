@@ -263,9 +263,11 @@ struct AutoApplyTests {
             sized(.anyExternal, "Any external", sizes.flexible),
         ])
         _ = store.add(desk)
-        let displays = [(1, "Built-in"), (2, "LG UltraFine"), (3, "Projector")].map {
+        // Each display is offered only its own target, so no pick can fall
+        // on another entry's mode whatever the Mac's modes score.
+        let displays = [(1, "Built-in", lgMode), (2, "LG UltraFine", lgMode), (3, "Projector", flexibleMode)].map {
             DisplayInfo(id: CGDirectDisplayID($0.0), name: $0.1, isMain: false,
-                        modes: sizes.all, currentMode: running, groups: [])
+                        modes: [$0.2], currentMode: running, groups: [])
         }
         return (store, desk, displays, { staged }, sizes.lg, sizes.flexible)
     }
@@ -287,6 +289,7 @@ struct AutoApplyTests {
         let result = desk.store.autoApply(to: desk.displays)
 
         #expect(result != nil, "the mixed profile covers every connected display")
+        #expect(result?.outcomes.filter { $0.displayName == "LG UltraFine" }.count == 1)
         expectOwnModes(desk.staged(), lg: desk.lg, flexible: desk.flexible)
     }
 

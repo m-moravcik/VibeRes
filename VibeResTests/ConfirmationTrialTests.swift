@@ -295,12 +295,11 @@ struct ConfirmationTrialTests {
         #expect(!store.revert.canRevert)
     }
 
-    /// What `scheduleWakeRefresh` does once the list settles, minus the sleeps.
-    private func settleWake(_ store: DisplayStore, _ desk: Desk, modesChanged: Bool = true) {
-        let after = DisplayStore.currentModeSignatures(desk.snapshot)
-        let transition = store.applySnapshot(desk.snapshot, triggeredByCallback: true)
-        let effect = DisplayStore.wakeRefreshEffect(transition: transition, modesChanged: modesChanged)
-        store.dropStaleHistoryAfterWake(effect, postWake: after)
+    /// The production settle step; `before` is the signature list taken when
+    /// the wake began, which a test may take before or after a trial starts.
+    private func settleWake(_ store: DisplayStore, _ desk: Desk,
+                            before: [DisplayStore.CurrentModeSignature]? = nil) {
+        store.commitSettledWake(desk.snapshot, preWake: before ?? DisplayStore.currentModeSignatures(store.displays))
     }
 
     @Test("A wake that resets only the other display leaves the trial's way back intact")
@@ -339,12 +338,14 @@ struct ConfirmationTrialTests {
     @Test("A trial begun while the wake settles is kept when the wake changed nothing under it")
     func trialBegunDuringSettleKept() throws {
         let (store, desk, modes) = try rig()
-        // The wake started earlier and only the other display changed; the
-        // trial on the first display began after that sample was taken.
+        // The wake began, and took its first sample, before the trial: the
+        // first display was at its old mode then and is at the trial's now,
+        // which comparing with that sample would read as a wake change.
+        let wakeBegan = DisplayStore.currentModeSignatures(store.displays)
         store.apply(modes[1], to: Self.a, confirmFirst: true)
         desk.current[Self.b] = modes[2]
 
-        settleWake(store, desk)
+        settleWake(store, desk, before: wakeBegan)
 
         #expect(store.confirmationSecondsRemaining != nil)
         #expect(store.revert.entries.map(\.displayID) == [Self.a])
@@ -358,7 +359,7 @@ struct ConfirmationTrialTests {
         desk.connected = [Self.a]
         desk.commits.removeAll()
 
-        settleWake(store, desk, modesChanged: false)
+        settleWake(store, desk)
         store.confirmDisplayChange()
 
         #expect(store.confirmationSecondsRemaining == nil)
@@ -394,5 +395,48 @@ struct ConfirmationTrialTests {
 
         #expect(desk.commits.map(\.display) == [Self.a], "the older action's display is not touched")
         #expect(desk.modeID(Self.a) == modes[0].ioDisplayModeID)
+    }
+
+    @Test("A repeated display ID in the wake signatures does not stop the app, and the trial's way back stays")
+    func duplicateSignaturesTolerated() throws {
+        let (store, desk, modes) = try rig()
+        store.apply(modes[1], to: Self.a, confirmFirst: true)
+        let doubled = [DisplayStore.CurrentModeSignature(displayID: Self.a, modeID: modes[1].ioDisplayModeID),
+                       DisplayStore.CurrentModeSignature(displayID: 0, modeID: nil),
+                       DisplayStore.CurrentModeSignature(displayID: 0, modeID: nil)]
+
+        store.dropStaleHistoryAfterWake(.init(shouldClearRevertHistory: true, shouldBumpAutoApplyToken: true), postWake: doubled)
+
+        #expect(store.confirmationSecondsRemaining != nil)
+        #expect(store.revert.entries.map(\.displayID) == [Self.a])
+        _ = desk
+    }
+
+    @Test("A list that briefly leaves out the display just switched does not drop its Revert before the countdown")
+    func postWriteRefreshKeepsEntry() throws {
+        let (store, desk, modes) = try rig()
+        store.revert.recordBatch([(id: Self.a, name: "Mon 101", before: modes[2])])
+        let hidden = desk.current[Self.b]
+        desk.current[Self.b] = nil
+        store.showForDemo(desk.snapshot)
+        desk.current[Self.b] = hidden
+        store.demoSnapshot = { desk.snapshot }
+        // The write goes through, and the very next list is missing the display.
+        store.applyMode = { mode, display, scope in
+            desk.current[display] = mode
+            desk.commits.append((display, mode.ioDisplayModeID, scope))
+            desk.connected = [Self.a]
+        }
+
+        store.apply(modes[1], to: Self.b, confirmFirst: true)
+        #expect(store.confirmationSecondsRemaining != nil)
+        #expect(store.revert.entries.map(\.displayID) == [Self.b], "its own Revert, not the older action's")
+        desk.connected = [Self.a, Self.b]
+        desk.commits.removeAll()
+        store.applySnapshot(desk.snapshot, triggeredByCallback: true)
+        store.updateConfirmation(at: .distantFuture)
+
+        #expect(desk.commits.map(\.display) == [Self.b])
+        #expect(desk.modeID(Self.b) == modes[0].ioDisplayModeID, "the timeout returned the display just switched")
     }
 }

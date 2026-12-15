@@ -723,7 +723,7 @@ final class ProfileStore {
         var requestedVRR = false
         var appliedVRR = false
         /// Set on a `.skippedNoMode` outcome when the display lists modes but
-        /// all are faster than the entry's known rate limit, so it had no safe one.
+        /// none is shown to be within the entry's known rate limit (a mode whose rate is not reported counts as not shown), so it had no safe one.
         var ceilingHz: Int?
 
         /// Slim mirror of DisplayMatcher kept on outcomes so summary copy can

@@ -9490,7 +9490,7 @@
       }
     },
     "note.detail.noModeUnderCeiling": {
-      "comment": "A flexible profile skipped a display because every mode of the saved size is faster than the limit for that display (the lower of the saved and the running rate), which its link may not carry. 1: display, 2: saved size, 3: the limit in Hz",
+      "comment": "A flexible profile skipped a display because no mode of the saved size is shown to be within the limit for that display (the lower of the saved and the running rate; one with an unreported rate is not), which its link may not carry. 1: display, 2: saved size, 3: the limit in Hz",
       "extractionState": "manual",
       "localizations": {
         "cs": {
@@ -10974,7 +10974,7 @@
       }
     },
     "preview.row.noModeUnderCeiling": {
-      "comment": "A flexible profile would skip this display because every mode of the saved size is faster than its limit (the lower of the saved and the running rate). 1: the saved size, 2: the limit in Hz",
+      "comment": "A flexible profile would skip this display because no mode of the saved size is shown to be within its limit (the lower of the saved and the running rate; one with an unreported rate is not). 1: the saved size, 2: the limit in Hz",
       "extractionState": "manual",
       "localizations": {
         "cs": {
