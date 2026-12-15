@@ -175,7 +175,14 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding,
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
-        Log.updates.error("update aborted (\((error as NSError).domain) \((error as NSError).code))")
+        let nsError = error as NSError
+        switch UpdateAbort.classify(domain: nsError.domain, code: nsError.code) {
+        case .noUpdateAvailable:
+            Log.updates.info("no update available")
+        case .failure:
+            Log.updates.error("update aborted (\(nsError.domain) \(nsError.code))")
+        }
+        // Same readiness effect for both: only the log level differs.
         apply(.aborted)
     }
 

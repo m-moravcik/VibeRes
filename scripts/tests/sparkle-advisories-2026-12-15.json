@@ -1,0 +1,114 @@
+[
+  {
+    "ghsa_id": "GHSA-rw5q-p75w-q253",
+    "severity": "high",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "github.com/sparkle-project/Sparkle"
+        },
+        "vulnerable_version_range": "<= 2.10.1",
+        "patched_versions": "2.11.0-beta.2",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-gcjm-h3jh-p2vc",
+    "severity": "medium",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "github.com/sparkle-project/Sparkle"
+        },
+        "vulnerable_version_range": "All",
+        "patched_versions": "2.11 (and follow mitigations section)",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-3x7w-j75x-ppq5",
+    "severity": "high",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "Sparkle"
+        },
+        "vulnerable_version_range": "<= 2.9.5",
+        "patched_versions": "2.9.6",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-4v99-qgq9-6pxp",
+    "severity": "high",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "Sparkle"
+        },
+        "vulnerable_version_range": ">= 2.2.0, <= 2.9.5",
+        "patched_versions": "2.9.6",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-gmj2-gq3j-vqmj",
+    "severity": "medium",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "sparkle-project/Sparkle"
+        },
+        "vulnerable_version_range": "<= 2.9.4",
+        "patched_versions": "2.9.5",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-hg88-v3cw-3qrh",
+    "severity": "medium",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "github.com/sparkle-project/Sparkle"
+        },
+        "vulnerable_version_range": "<= 2.9.1",
+        "patched_versions": "2.9.2",
+        "vulnerable_functions": []
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-g3hp-f6mg-559v",
+    "severity": "medium",
+    "summary": "s",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "swift",
+          "name": "github.com/sparkle-project/Sparkle"
+        },
+        "vulnerable_version_range": "<= 2.9.1",
+        "patched_versions": "2.9.2",
+        "vulnerable_functions": []
+      }
+    ]
+  }
+]
