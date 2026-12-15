@@ -199,7 +199,10 @@ struct ProfileLimitOnSaveTests {
     @Test("Onboarding shows the limit text for the refusal, not its generic failure text")
     func onboardingNamesTheLimit() {
         let limit = FirstProfileSaver.problemText(for: .rejectedTooManyProfiles)
-        #expect(limit == ProfileStore.profileLimitMessage)
+        // Whatever language the run uses, the text is the catalog's translation of the limit key.
+        let expected = Bundle.main.localizedString(forKey: ProfileStore.profileLimitMessage, value: nil, table: nil)
+        #expect(limit == expected)
+        #expect(limit?.contains("200") == true)
         #expect(FirstProfileSaver.problemText(for: .failedToSave) != limit)
     }
 }
