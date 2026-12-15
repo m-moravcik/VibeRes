@@ -1,4 +1,4 @@
-.PHONY: app signed-app signed-app-dry cli install-cli uninstall-cli test ui-test clean
+.PHONY: app signed-app signed-app-dry cli install-cli uninstall-cli test ui-test appcast-compat clean
 
 DERIVED := $(shell xcodebuild -project VibeRes.xcodeproj -scheme VibeRes -showBuildSettings 2>/dev/null | awk -F= '/ BUILD_DIR =/{print $$2}' | tr -d ' ')
 RELEASE := $(DERIVED)/Release
@@ -58,6 +58,11 @@ ui-test:
 	xcodebuild -project VibeRes.xcodeproj -scheme VibeResUI test \
 		-destination 'platform=macOS' \
 		CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
+
+# Offline: the new Sparkle sign_update must agree with the previous one, which
+# is what clients still running the old Sparkle read. See the script header.
+appcast-compat:
+	scripts/check-appcast-compat.sh "$(NEW_SIGN_UPDATE)" "$(OLD_SIGN_UPDATE)"
 
 clean:
 	rm -rf VibeRes.xcodeproj

@@ -182,7 +182,7 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding,
         case .failure:
             Log.updates.error("update aborted (\(nsError.domain) \(nsError.code))")
         }
-        // Same readiness effect for both: only the log level differs.
+        // Both outcomes clear the readiness row; only the log differs.
         apply(.aborted)
     }
 

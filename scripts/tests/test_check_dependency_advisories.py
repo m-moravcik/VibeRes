@@ -1,13 +1,14 @@
-"""Intent: the advisory check gives a trustworthy exit status (VIBE-7, part
-"aktualizacie"): the "All" range is evaluated, ordinary comparisons work, and a
-format the script does not know fails the run instead of passing it.
+"""Intent: the advisory check gives a trustworthy exit status. The "All" range
+is evaluated, ordinary comparisons work, and any format the script does not
+understand fails the run instead of passing it.
 
-The fixture is the live Sparkle advisory feed as read on 2026-12-15.
-Run: python3 -m unittest discover -s scripts/tests
+The fixture is a reduced copy of Sparkle's published advisory feed (only the
+fields the script reads). Run: python3 -m unittest discover -s scripts/tests
 """
 
 import importlib.util
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -19,6 +20,7 @@ advisories = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(advisories)
 
 FEED = json.loads((HERE / "sparkle-advisories-2026-12-15.json").read_text())
+MITIGATED = "    SUAllowsPackageUpdates: false\n"
 
 
 def entry(version_range, patched="2.11.0", ghsa="GHSA-test"):
@@ -27,29 +29,42 @@ def entry(version_range, patched="2.11.0", ghsa="GHSA-test"):
         "severity": "high",
         "summary": "x",
         "vulnerabilities": [
-            {"vulnerable_version_range": version_range, "patched_versions": patched}
+            {
+                "package": {"name": "Sparkle"},
+                "vulnerable_version_range": version_range,
+                "patched_versions": patched,
+            }
         ],
     }
 
 
-def run(feed, version):
-    return advisories.evaluate(feed, advisories.parse_version(version))
+def run(feed, version, project=MITIGATED):
+    return advisories.evaluate(feed, advisories.parse_version(version), project)
+
+
+def exit_code(feed):
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+        json.dump(feed, handle)
+        handle.flush()
+        return advisories.main(["--advisories-file", handle.name])
 
 
 class RealFeed(unittest.TestCase):
     def test_2_10_0_is_covered_by_the_open_ranges(self):
         hits, unevaluated = run(FEED, "2.10.0")
         self.assertEqual(unevaluated, [])
-        ids = " ".join(hits)
-        self.assertIn("GHSA-rw5q-p75w-q253", ids)  # <= 2.10.1
-        self.assertIn("GHSA-gcjm-h3jh-p2vc", ids)  # All, patched in 2.11
+        text = " ".join(hits)
+        self.assertIn("GHSA-rw5q-p75w-q253", text)  # <= 2.10.1
+        self.assertIn("GHSA-gcjm-h3jh-p2vc", text)  # All, patched in 2.11
 
-    def test_2_11_0_is_clear(self):
+    def test_2_11_0_is_clear_with_the_package_mitigation(self):
         self.assertEqual(run(FEED, "2.11.0"), ([], []))
 
-    def test_the_all_range_alone_flags_a_pin_below_its_patch(self):
-        hits, _ = run([FEED[1]], "2.10.1")
+    def test_2_11_0_fails_when_the_package_mitigation_is_missing(self):
+        hits, unevaluated = run(FEED, "2.11.0", project="")
+        self.assertEqual(unevaluated, [])
         self.assertEqual(len(hits), 1)
+        self.assertIn("SUAllowsPackageUpdates", hits[0])
 
 
 class Comparisons(unittest.TestCase):
@@ -64,6 +79,9 @@ class Comparisons(unittest.TestCase):
             ("= 2.5.0", "2.5.0", True),
             ("> 2.5.0", "2.5.0", False),
             ("<= 2.9.5", "2.10.0", False),  # numeric, not lexical
+            ("<= 2.11", "2.11.0", True),  # short bound equals its zero-padded form
+            ("< 2.11", "2.11.0", False),
+            ("<= 2.11.0", "2.11", True),
         ]
         for version_range, version, expected in cases:
             with self.subTest(version_range=version_range, version=version):
@@ -72,41 +90,59 @@ class Comparisons(unittest.TestCase):
                 self.assertEqual(bool(hits), expected)
 
     def test_all_range_pin_at_or_after_patch_is_clear(self):
-        self.assertEqual(run([entry("All", "2.11 (mitigations)")], "2.11.0"), ([], []))
-        self.assertEqual(run([entry("All", "2.11 (mitigations)")], "2.12.0"), ([], []))
+        feed = [entry("All", "2.11 (mitigations)")]
+        self.assertEqual(run(feed, "2.11.0"), ([], []))
+        self.assertEqual(run(feed, "2.12.0"), ([], []))
+        self.assertEqual(len(run(feed, "2.10.9")[0]), 1)
 
 
 class UnknownFormatNeverPasses(unittest.TestCase):
-    def test_unknown_range_is_unevaluated(self):
-        for bad in ["~> 2.1", "whatever", "<= banana"]:
+    def test_unsupported_range_is_unevaluated(self):
+        for bad in ["~> 2.1", "whatever", "<= banana", "<= 2.11.x", "<= 2.11.0-beta.1"]:
             with self.subTest(bad=bad):
                 hits, unevaluated = run([entry(bad)], "2.11.0")
                 self.assertEqual(hits, [])
                 self.assertEqual(len(unevaluated), 1)
 
-    def test_all_without_readable_patch_is_unevaluated(self):
-        _, unevaluated = run([entry("All", "no fix yet")], "2.11.0")
+    def test_unsupported_clause_is_not_hidden_by_an_earlier_false_one(self):
+        hits, unevaluated = run([entry("< 2.0.0, ~> 1.0")], "2.11.0")
+        self.assertEqual(hits, [])
         self.assertEqual(len(unevaluated), 1)
-        _, unevaluated = run([entry("All", None)], "2.11.0")
-        self.assertEqual(len(unevaluated), 1)
 
-    def test_missing_range_or_package_is_unevaluated(self):
-        _, a = run([entry(None)], "2.11.0")
-        _, b = run([{"ghsa_id": "G", "vulnerabilities": []}], "2.11.0")
-        self.assertEqual((len(a), len(b)), (1, 1))
+    def test_all_with_unsupported_patch_is_unevaluated(self):
+        for patched in ["no fix yet", None, "2.10.2, 2.11.1", "2.11-beta.2", "2.11.0-beta.2"]:
+            with self.subTest(patched=patched):
+                _, unevaluated = run([entry("All", patched)], "2.11.0")
+                self.assertEqual(len(unevaluated), 1)
 
-    def test_main_exits_nonzero_for_unknown_format_and_for_hits(self):
-        import tempfile
+    def test_missing_range_package_or_shape_is_unevaluated(self):
+        no_package = entry("<= 1.0")
+        del no_package["vulnerabilities"][0]["package"]
+        for bad in [entry(None), {"ghsa_id": "G", "vulnerabilities": []}, no_package, "text", {}]:
+            with self.subTest(bad=str(bad)[:40]):
+                _, unevaluated = run([bad], "2.11.0")
+                self.assertEqual(len(unevaluated), 1)
 
-        def exit_code(feed):
-            with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
-                json.dump(feed, handle)
-                handle.flush()
-                return advisories.main(["--advisories-file", handle.name])
+    def test_pin_with_a_suffix_is_refused(self):
+        with self.assertRaises(advisories.Unevaluable):
+            advisories.parse_version("2.11.0-beta.2")
 
+    def test_main_exit_codes(self):
         self.assertEqual(exit_code([entry("~> 9")]), 1)
+        self.assertEqual(exit_code([entry("< 2.0.0, ~> 1.0")]), 1)
         self.assertEqual(exit_code([entry("<= 99.0.0")]), 1)
         self.assertEqual(exit_code([entry("<= 1.0.0")]), 0)
+
+    def test_evaluate_rejects_a_feed_that_is_not_a_list(self):
+        _, unevaluated = run({}, "2.11.0")
+        self.assertEqual(len(unevaluated), 1)
+
+    def test_main_rejects_a_feed_that_is_not_a_list(self):
+        self.assertEqual(exit_code({}), 1)
+        self.assertEqual(exit_code({"message": "Not Found"}), 1)
+
+    def test_main_rejects_an_unreadable_feed_file(self):
+        self.assertEqual(advisories.main(["--advisories-file", "/nonexistent/feed.json"]), 1)
 
 
 if __name__ == "__main__":
