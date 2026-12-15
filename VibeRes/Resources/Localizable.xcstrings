@@ -9490,43 +9490,43 @@
       }
     },
     "note.detail.noModeUnderCeiling": {
-      "comment": "A flexible profile skipped a display because every mode of the saved size is faster than the display runs now, which its link may not carry. 1: display, 2: saved size, 3: the display's current rate in Hz",
+      "comment": "A flexible profile skipped a display because every mode of the saved size is faster than the limit for that display (the lower of the saved and the running rate), which its link may not carry. 1: display, 2: saved size, 3: the limit in Hz",
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@: žádný režim %2$@ do %3$lld Hz, tedy rychlosti, na které běží teď. Zůstal beze změny"
+            "value": "%1$@: žádný režim %2$@ do %3$lld Hz, což je limit pro tento displej. Zůstal beze změny"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@: kein Modus %2$@ bis %3$lld Hz, der aktuellen Rate. Unverändert gelassen"
+            "value": "%1$@: kein Modus %2$@ bis %3$lld Hz, dem Limit für diesen Bildschirm. Unverändert gelassen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@: no %2$@ mode at or below %3$lld Hz, the rate it runs at now. Left unchanged"
+            "value": "%1$@: no %2$@ mode at or below %3$lld Hz, the limit for this display. Left unchanged"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@: ningún modo %2$@ de hasta %3$lld Hz, la frecuencia actual. No se ha cambiado"
+            "value": "%1$@: ningún modo %2$@ de hasta %3$lld Hz, el límite de esta pantalla. No se ha cambiado"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ : aucun mode %2$@ jusqu’à %3$lld Hz, la fréquence actuelle. Laissé inchangé"
+            "value": "%1$@ : aucun mode %2$@ jusqu’à %3$lld Hz, la limite de cet écran. Laissé inchangé"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@: žiadny režim %2$@ do %3$lld Hz, teda rýchlosti, na ktorej beží teraz. Zostal nezmenený"
+            "value": "%1$@: žiadny režim %2$@ do %3$lld Hz, čo je limit pre tento displej. Zostal nezmenený"
           }
         }
       }
@@ -10974,43 +10974,85 @@
       }
     },
     "preview.row.noModeUnderCeiling": {
-      "comment": "A flexible profile would skip this display because every mode of the saved size is faster than the display runs now. 1: the saved size, 2: the display's current rate in Hz",
+      "comment": "A flexible profile would skip this display because every mode of the saved size is faster than its limit (the lower of the saved and the running rate). 1: the saved size, 2: the limit in Hz",
       "extractionState": "manual",
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "žádný režim %1$@ do %2$lld Hz, jeho aktuální rychlosti: přeskočit"
+            "value": "žádný režim %1$@ do %2$lld Hz, jeho limitu: přeskočit"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "kein Modus %1$@ bis %2$lld Hz, der aktuellen Rate: überspringen"
+            "value": "kein Modus %1$@ bis %2$lld Hz, dem Limit: überspringen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "no %1$@ mode at or below %2$lld Hz, its current rate: skip"
+            "value": "no %1$@ mode at or below %2$lld Hz, its limit: skip"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "ningún modo %1$@ de hasta %2$lld Hz, su frecuencia actual: omitir"
+            "value": "ningún modo %1$@ de hasta %2$lld Hz, su límite: omitir"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "aucun mode %1$@ jusqu’à %2$lld Hz, sa fréquence actuelle : ignorer"
+            "value": "aucun mode %1$@ jusqu’à %2$lld Hz, sa limite : ignorer"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "žiadny režim %1$@ do %2$lld Hz, jeho aktuálnej rýchlosti: preskočiť"
+            "value": "žiadny režim %1$@ do %2$lld Hz, jeho limitu: preskočiť"
+          }
+        }
+      }
+    },
+    "preview.row.modeUnreadable": {
+      "comment": "The display's current mode could not be read, so applying is refused because Revert would have nothing to go back to",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktuální režim nelze přečíst: přeskočit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktueller Modus nicht lesbar: überspringen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "current mode unreadable: skip"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modo actual ilegible: omitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mode actuel illisible : ignorer"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktuálny režim sa nedá prečítať: preskočiť"
           }
         }
       }

@@ -99,6 +99,22 @@ struct AnyExternalCeilingTests {
         #expect(pick(entry(hz: 60), modes, current: current)?.ioDisplayModeID == 1)
     }
 
+    @Test("A saved rate below the running one is the ceiling: 720p at 30 Hz beats 1080p at 60 Hz")
+    func savedBelowRunning() {
+        let current = StubDisplayMode.native(width: 1920, height: 1080, hz: 60, id: 1)
+        let modes = [current, .native(width: 1280, height: 720, hz: 30, id: 2),
+                     .native(width: 2560, height: 1440, hz: 60, id: 3)]
+        #expect(pick(entry(hz: 30, width: 2560, height: 1440), modes, current: current)?.ioDisplayModeID == 2)
+    }
+
+    @Test("With the running rate unknown the saved rate is the ceiling")
+    func savedRateBoundsWhenRunningUnknown() {
+        let current = StubDisplayMode.native(width: 800, height: 600, hz: 0, id: 1)
+        let modes = [current, .native(width: 1280, height: 720, hz: 30, id: 2),
+                     .native(width: 1920, height: 1080, hz: 60, id: 3)]
+        #expect(pick(entry(hz: 30), modes, current: current)?.ioDisplayModeID == 2)
+    }
+
     @Test("With only faster modes of the saved size the display is skipped")
     func noSafeModeMeansNil() {
         let current = StubDisplayMode.native(width: 640, height: 480, hz: 30, id: 1)

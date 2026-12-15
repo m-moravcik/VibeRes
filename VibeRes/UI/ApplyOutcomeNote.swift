@@ -136,7 +136,7 @@ struct ApplyOutcomeNote: Equatable {
         let problems = outcomes.filter {
             switch $0.status {
             case .skippedNoMode, .skippedIndistinguishable, .failed: return true
-            case .skippedNoMatch, .applied, .alreadyApplied, .appliedWithFallback: return false
+            case .skippedNoMatch, .applied, .alreadyApplied, .appliedWithFallback, .alreadyRunningFallback: return false
             }
         }
         if !problems.isEmpty {
@@ -152,8 +152,10 @@ struct ApplyOutcomeNote: Equatable {
         }
 
         let fallbacks = outcomes.filter {
-            if case .appliedWithFallback = $0.status { return true }
-            return false
+            switch $0.status {
+            case .appliedWithFallback, .alreadyRunningFallback: return true
+            default: return false
+            }
         }
         if !fallbacks.isEmpty {
             return ApplyOutcomeNote(
@@ -207,7 +209,7 @@ struct ApplyOutcomeNote: Equatable {
                 hz: outcome.appliedHz,
                 vrr: outcome.appliedVRR
             )
-        case .appliedWithFallback:
+        case .appliedWithFallback, .alreadyRunningFallback:
             return .fallback(
                 display: outcome.displayName,
                 wantedWidth: outcome.requestedSize.width,
@@ -299,9 +301,9 @@ extension ApplyOutcomeNote.Detail {
             let mode = ApplyOutcomeNote.modeString(width: width, height: height, hz: nil)
             return String(localized: LocalizedStringResource(
                 "note.detail.noModeUnderCeiling",
-                defaultValue: "\(display): no \(mode) mode at or below \(ceilingHz) Hz, the rate it runs at now. Left unchanged",
+                defaultValue: "\(display): no \(mode) mode at or below \(ceilingHz) Hz, the limit for this display. Left unchanged",
                 locale: locale,
-                comment: "A flexible profile skipped a display because every mode of the saved size is faster than the display runs now, which its link may not carry. 1: display, 2: saved size, 3: the display's current rate in Hz"
+                comment: "A flexible profile skipped a display because every mode of the saved size is faster than the limit for that display, which its link may not carry. 1: display, 2: saved size, 3: the display's current rate in Hz"
             ))
 
         case let .noUsableMode(display, width, height, nil):

@@ -233,7 +233,19 @@ struct AutoApplyTests {
     private func mixedDesk() throws -> (store: ProfileStore, desk: Profile, displays: [DisplayInfo],
                                         staged: () -> [ResolutionSwitcher.BatchChange],
                                         lg: CGDisplayMode, flexible: CGDisplayMode) {
-        let sizes = try twoSizes()
+        // Chosen by size and rate, never by the order macOS lists them: the
+        // projector runs `running`, the fastest of three, so a flexible
+        // entry's rate limit leaves `flexible` available, and no display is
+        // already on a target.
+        let all = (CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode]) ?? []
+        var bySize: [CGDisplayMode] = []
+        for mode in all.sorted(by: { ($0.refreshHz ?? 0) > ($1.refreshHz ?? 0) })
+        where mode.refreshHz != nil && !bySize.contains(where: { $0.width == mode.width && $0.height == mode.height }) {
+            bySize.append(mode)
+        }
+        try #require(bySize.count >= 3, "need three differently-sized modes with a known rate")
+        let running = bySize[0]
+        let sizes = (lg: bySize[1], flexible: bySize[2], all: [bySize[1], bySize[2], running])
         let store = makeStore()
         store.displayMatches = Self.identity
         var staged: [ResolutionSwitcher.BatchChange] = []
@@ -247,9 +259,6 @@ struct AutoApplyTests {
             sized(.anyExternal, "Any external", sizes.flexible),
         ])
         _ = store.add(desk)
-        let running = try #require(sizes.all.first {
-            $0.ioDisplayModeID != sizes.lg.ioDisplayModeID && $0.ioDisplayModeID != sizes.flexible.ioDisplayModeID
-        }, "need a third mode to run on")
         let displays = [(1, "Built-in"), (2, "LG UltraFine"), (3, "Projector")].map {
             DisplayInfo(id: CGDirectDisplayID($0.0), name: $0.1, isMain: false,
                         modes: sizes.all, currentMode: running, groups: [])

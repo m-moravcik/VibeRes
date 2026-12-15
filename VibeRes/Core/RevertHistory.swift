@@ -89,6 +89,12 @@ final class RevertHistory {
         }
     }
 
+    /// Drops the entries for `displays`, whatever the reason their `before`
+    /// mode went stale.
+    func forget(displays gone: Set<CGDirectDisplayID>) {
+        entries.removeAll { gone.contains($0.displayID) }
+    }
+
     /// Drop history without applying anything. Called when external display
     /// state changes make a saved `before` mode stale.
     func clear() {
