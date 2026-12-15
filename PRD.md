@@ -193,10 +193,13 @@ against the code. "Evidence" names where it lives.
   another monitor, and CoreGraphics lists rates a link cannot carry (a 4K TV
   behind a USB-C to HDMI adapter lists 60 Hz and goes dark on it). The ceiling
   filters the candidates, in apply and in preview alike, rather than biasing a
-  score: a mode faster than the display runs is never picked, even when it is
-  the only one near the saved size. A display left with no safe mode is skipped
-  and the row says which rate it was held to. A mode whose rate the system does
-  not report passes only when it is the mode already running.
+  score: with a known limit (the lower of the saved and the running rate, or
+  whichever of them is known), a mode faster than it is never picked, even when
+  it is the only one near the saved size. A display left with no safe mode is
+  skipped and the row says which limit it was held to. Under a known limit, a
+  mode whose rate the system does not report passes only when it is the mode
+  already running. With neither rate known there is no limit, and every mode is
+  a candidate.
 - At most one "any external" entry per profile: more than one would have every
   entry match every external, and the last would win after blinking through the
   others.

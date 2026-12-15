@@ -723,7 +723,7 @@ final class ProfileStore {
         var requestedVRR = false
         var appliedVRR = false
         /// Set on a `.skippedNoMode` outcome when the display lists modes but
-        /// all are faster than the entry's rate limit, so it had no safe one.
+        /// all are faster than the entry's known rate limit, so it had no safe one.
         var ceilingHz: Int?
 
         /// Slim mirror of DisplayMatcher kept on outcomes so summary copy can
@@ -1495,10 +1495,11 @@ final class ProfileStore {
     }
 
     /// Modes the entry may take: all of them, or for an `.anyExternal` entry
-    /// only those the display can be trusted to carry, i.e. no faster
-    /// than the entry's limit (`Profile.Entry.requestedHz`: the lower of the
-    /// saved and the running rate). A mode whose rate CoreGraphics does not report cannot
-    /// be shown to be that slow, so only the running mode itself passes.
+    /// with a known limit (`Profile.Entry.requestedHz`: the lower of the saved
+    /// and the running rate, or whichever is known) only those no faster than
+    /// it. Under that limit a mode whose rate CoreGraphics does not report
+    /// cannot be shown to be slow enough, so only the running mode itself
+    /// passes. With neither rate known there is no limit and every mode stays.
     static func candidateModes<Mode: DisplayModeProtocol>(
         _ modes: [Mode], current: Mode?, entry: Profile.Entry
     ) -> [Mode] {

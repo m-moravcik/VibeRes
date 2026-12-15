@@ -233,19 +233,23 @@ struct AutoApplyTests {
     private func mixedDesk() throws -> (store: ProfileStore, desk: Profile, displays: [DisplayInfo],
                                         staged: () -> [ResolutionSwitcher.BatchChange],
                                         lg: CGDisplayMode, flexible: CGDisplayMode) {
-        // Chosen by size and rate, never by the order macOS lists them: the
-        // projector runs `running`, the fastest of three, so a flexible
-        // entry's rate limit leaves `flexible` available, and no display is
-        // already on a target.
-        let all = (CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode]) ?? []
-        var bySize: [CGDisplayMode] = []
-        for mode in all.sorted(by: { ($0.refreshHz ?? 0) > ($1.refreshHz ?? 0) })
-        where mode.refreshHz != nil && !bySize.contains(where: { $0.width == mode.width && $0.height == mode.height }) {
-            bySize.append(mode)
-        }
-        try #require(bySize.count >= 3, "need three differently-sized modes with a known rate")
-        let running = bySize[0]
-        let sizes = (lg: bySize[1], flexible: bySize[2], all: [bySize[1], bySize[2], running])
+        // Each display is offered only the two targets and runs a third mode
+        // that is not on offer, so no display starts on its target and the
+        // pick cannot depend on how this Mac orders or rates its modes. The
+        // flexible target is the slowest differently-sized mode, and the
+        // running mode the fastest of the rest, so the projector's rate limit
+        // (its running rate) never excludes the flexible target.
+        let base = try twoSizes()
+        let lgMode = base.lg
+        let flexibleMode = try #require(base.all
+            .filter { $0.width != lgMode.width || $0.height != lgMode.height }
+            .min { ($0.refreshHz ?? Int.max) < ($1.refreshHz ?? Int.max) })
+        let running = try #require(base.all
+            .filter { $0.ioDisplayModeID != lgMode.ioDisplayModeID && $0.ioDisplayModeID != flexibleMode.ioDisplayModeID }
+            .max { ($0.refreshHz ?? 0) < ($1.refreshHz ?? 0) }, "need a third mode to run on")
+        try #require((running.refreshHz ?? Int.max) >= (flexibleMode.refreshHz ?? 0),
+                     "this Mac's modes leave no running rate that admits the flexible target")
+        let sizes = (lg: lgMode, flexible: flexibleMode, all: [lgMode, flexibleMode])
         let store = makeStore()
         store.displayMatches = Self.identity
         var staged: [ResolutionSwitcher.BatchChange] = []

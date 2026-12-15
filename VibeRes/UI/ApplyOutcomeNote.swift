@@ -303,7 +303,7 @@ extension ApplyOutcomeNote.Detail {
                 "note.detail.noModeUnderCeiling",
                 defaultValue: "\(display): no \(mode) mode at or below \(ceilingHz) Hz, the limit for this display. Left unchanged",
                 locale: locale,
-                comment: "A flexible profile skipped a display because every mode of the saved size is faster than the limit for that display, which its link may not carry. 1: display, 2: saved size, 3: the display's current rate in Hz"
+                comment: "A flexible profile skipped a display because every mode of the saved size is faster than the limit for that display, which its link may not carry. 1: display, 2: saved size, 3: the limit in Hz"
             ))
 
         case let .noUsableMode(display, width, height, nil):

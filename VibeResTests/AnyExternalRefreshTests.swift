@@ -138,23 +138,25 @@ struct AnyExternalCeilingTests {
         let unknown = StubDisplayMode.native(width: 1920, height: 1080, hz: 0, id: 2)
         let current = StubDisplayMode.native(width: 1280, height: 720, hz: 30, id: 1)
         #expect(pick(entry(hz: 60), [current, unknown], current: current)?.ioDisplayModeID == 1)
-        // Running on an unknown rate: no ceiling is known, so the saved rate stands.
+        // Running on an unknown rate: the saved 60 Hz is the known limit.
         let runningUnknown = StubDisplayMode.native(width: 1280, height: 720, hz: 0, id: 3)
         let fast = StubDisplayMode.native(width: 1920, height: 1080, hz: 60, id: 4)
         #expect(pick(entry(hz: 60), [runningUnknown, fast], current: runningUnknown)?.ioDisplayModeID == 4)
         #expect(pick(entry(hz: 60), [runningUnknown], current: runningUnknown)?.ioDisplayModeID == 3)
     }
 
-    @Test("VRR: a 160 Hz variable twin is out under a 60 Hz ceiling, the 60 Hz one is in")
+    @Test("VRR: 160 Hz modes of the saved size are out under a 60 Hz ceiling, even though they are the closest size")
     func variableRefreshUnderCeiling() {
-        let current = StubDisplayMode.native(width: 2560, height: 1440, hz: 60, id: 1)
+        let current = StubDisplayMode.native(width: 1920, height: 1080, hz: 60, id: 1)
         let modes = [current,
-                     StubDisplayMode.native(width: 2560, height: 1440, hz: 60, id: 2),
+                     StubDisplayMode.native(width: 1920, height: 1080, hz: 60, id: 2),
                      StubDisplayMode.native(width: 2560, height: 1440, hz: 160, id: 3),
                      StubDisplayMode.native(width: 2560, height: 1440, hz: 160, id: 4)]
         let variable: Set<Int32> = [2, 4]
-        let picked = pick(entry(hz: 160, vrr: true, width: 2560, height: 1440), modes,
-                          current: current, variable: variable)
-        #expect(picked?.ioDisplayModeID == 2, "the variable twin at 60 Hz, never 160")
+        let wanted = entry(hz: 160, vrr: true, width: 2560, height: 1440)
+        let kept = ProfileStore.candidateModes(modes, current: current, entry: wanted)
+        #expect(kept.map(\.ioDisplayModeID) == [1, 2], "neither 160 Hz twin, fixed or variable, is a candidate")
+        #expect(pick(wanted, modes, current: current, variable: variable)?.ioDisplayModeID == 2,
+                "the variable 60 Hz twin")
     }
 }

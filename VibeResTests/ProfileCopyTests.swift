@@ -55,9 +55,9 @@ struct ProfileCopyTests {
     func partialHeadline() {
         let missing = desk.entries
         #expect(ProfileApplyConfirmation.headline(for: .partialMatch(missing: missing), locale: Self.english)
-                == "Not connected: LG UltraFine and Dell U2720Q. The other displays will apply as saved.")
+                == "Not connected: LG UltraFine and Dell U2720Q.")
         #expect(ProfileApplyConfirmation.headline(for: .partialMatch(missing: missing), locale: Self.slovak)
-                == "Nepripojené: LG UltraFine a\u{00A0}Dell U2720Q. Ostatné displeje sa nastavia podľa profilu.")
+                == "Nepripojené: LG UltraFine a\u{00A0}Dell U2720Q.")
     }
 
     @Test("Nothing connected: the panel and the waiting pill give the same reason")

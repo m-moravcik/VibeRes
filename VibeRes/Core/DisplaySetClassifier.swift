@@ -129,7 +129,7 @@ struct ProfileApplyPreview: Equatable {
         /// will use or already uses. Same rule as `ApplyOutcome.requestedVRR`.
         var savedVRR = false
         var targetVRR = false
-        /// On a `.skippedNoMode` row: the rate limit every listed mode exceeded.
+        /// On a `.skippedNoMode` row: the known rate limit every listed mode exceeded.
         var ceilingHz: Int?
         /// On a `.skippedNoMode` row: the display's current mode could not be
         /// read, so applying would be refused for lack of a way back.

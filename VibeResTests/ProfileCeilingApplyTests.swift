@@ -104,7 +104,9 @@ struct ProfileCeilingApplyTests {
         let entry = Profile.Entry(matcher: .edid(vendor: 1, model: 2, serial: 3), displayName: "Mine",
                                   pointWidth: modes[0].width, pointHeight: modes[0].height, refreshHz: 1,
                                   isHiDPI: modes[0].isHiDPI)
-        let display = DisplayInfo(id: 101, name: "Mine", isMain: false, modes: modes, currentMode: modes[1], groups: [])
+        // Offers only the target, so nothing in the Mac's mode list decides
+        // the pick; the running mode is a different one.
+        let display = DisplayInfo(id: 101, name: "Mine", isMain: false, modes: [modes[0]], currentMode: modes[1], groups: [])
 
         let result = r.store.applyDetailed(profile(entry), displays: [display])
 
@@ -130,7 +132,7 @@ struct ProfileCeilingApplyTests {
 
         #expect(outcome.status == .alreadyRunningFallback)
         #expect(r.writes() == 0)
-        #expect(outcome.isProblem, "the CLI exits 2 for it")
+        #expect(outcome.isProblem, "the status the CLI derives its exit code from")
         #expect(!outcome.didChange)
         #expect(!result.didChangeAnything)
         #expect(outcome.summary.contains("already running"))

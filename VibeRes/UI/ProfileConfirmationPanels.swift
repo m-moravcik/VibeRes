@@ -102,7 +102,7 @@ struct ProfileApplyConfirmation: View {
             let names = missingNames(missing, locale: locale)
             return String(localized: LocalizedStringResource(
                 "panel.headline.partial",
-                defaultValue: "Not connected: \(names). The other displays will apply as saved.",
+                defaultValue: "Not connected: \(names).",
                 locale: locale,
                 comment: "Apply confirmation. 1: the profile's displays that are not connected, as a list"
             ))

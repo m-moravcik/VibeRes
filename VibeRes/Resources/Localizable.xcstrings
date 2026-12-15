@@ -10435,37 +10435,37 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nepřipojené: %1$@. Ostatní displeje se nastaví podle profilu."
+            "value": "Nepřipojené: %1$@."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht angeschlossen: %1$@. Die anderen Bildschirme werden wie gespeichert eingestellt."
+            "value": "Nicht angeschlossen: %1$@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not connected: %1$@. The other displays will apply as saved."
+            "value": "Not connected: %1$@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No conectadas: %1$@. Las demás pantallas se aplicarán como se guardaron."
+            "value": "No conectadas: %1$@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non connectés : %1$@. Les autres écrans seront réglés comme enregistrés."
+            "value": "Non connectés : %1$@."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nepripojené: %1$@. Ostatné displeje sa nastavia podľa profilu."
+            "value": "Nepripojené: %1$@."
           }
         }
       }

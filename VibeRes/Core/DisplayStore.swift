@@ -283,7 +283,7 @@ final class DisplayStore {
             let transition = self.applySnapshot(settledDisplays, triggeredByCallback: true)
             let modesChanged = Self.currentModesChanged(previous: preWakeModes, now: postWakeModes)
             let wakeEffect = Self.wakeRefreshEffect(transition: transition, modesChanged: modesChanged)
-            self.dropStaleHistoryAfterWake(wakeEffect, preWake: preWakeModes, postWake: postWakeModes)
+            self.dropStaleHistoryAfterWake(wakeEffect, postWake: postWakeModes)
             if wakeEffect.shouldBumpAutoApplyToken {
                 self.bumpAutoApplyToken()
                 Log.display.info("wakeRefresh auto-apply bump: token=\(self.autoApplyToken) displaysNow=\(self.displays.count)")
@@ -580,9 +580,13 @@ final class DisplayStore {
         // Revert and countdown through `applySnapshot` before the refusal.
         var before = info?.currentMode
         if before == nil {
-            before = liveSnapshot().first(where: { $0.id == display })?.currentMode
+            // The whole record may be missing from the snapshot, not just its
+            // mode, so the found display is taken whole: the history below is
+            // written only for a display that is present.
+            info = liveSnapshot().first(where: { $0.id == display })
+            before = info?.currentMode
         }
-        guard let before else {
+        guard let before, info != nil else {
             Log.apply.error("apply: \(DisplayLabel.label(for: display)) refused, current mode unknown", detail: info?.name)
             lastError = .previousModeUnknown
             return
@@ -705,22 +709,29 @@ final class DisplayStore {
     }
 
     /// A wake that changed modes without changing the display set makes the
-    /// recorded "before" modes stale. Outside a trial that clears the history.
-    /// During a trial only the displays whose mode wake changed leave it, with
-    /// their Revert entry, so Keep never re-applies a size over a mode the
-    /// user has not seen, while a display wake left alone keeps its way back.
+    /// recorded "before" modes stale; outside a trial that clears the history.
+    ///
+    /// During a trial each connected trial display is compared with the mode
+    /// the trial set on it, not with a snapshot taken before the wake started:
+    /// a trial begun during the settle window is still valid, and one whose
+    /// display changed mode while another was unplugged is still caught. A
+    /// display whose mode cannot be read is no proof of a change. A display
+    /// that left the trial takes its Revert entry with it, so Keep never
+    /// re-applies a size over a mode the user has not seen, while a display
+    /// wake left alone keeps its way back.
     func dropStaleHistoryAfterWake(
         _ effect: WakeRefreshEffect,
-        preWake: [CurrentModeSignature],
         postWake: [CurrentModeSignature]
     ) {
-        guard effect.shouldClearRevertHistory else { return }
         guard !pendingConfirmations.isEmpty else {
-            revert.clear()
+            if effect.shouldClearRevertHistory { revert.clear() }
             return
         }
-        let before = Dictionary(uniqueKeysWithValues: preWake.map { ($0.displayID, $0.modeID) })
-        let changed = Set(postWake.filter { before[$0.displayID] != .some($0.modeID) }.map(\.displayID))
+        let live = Dictionary(uniqueKeysWithValues: postWake.map { ($0.displayID, $0.modeID) })
+        let changed = Set(pendingConfirmations.compactMap { pending -> CGDirectDisplayID? in
+            guard case let modeID?? = live[pending.display] else { return nil }
+            return modeID == pending.mode.ioDisplayModeID ? nil : pending.display
+        })
         pendingConfirmations.removeAll { changed.contains($0.display) }
         revert.forget(displays: changed)
         if pendingConfirmations.isEmpty {
