@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import VibeRes
@@ -59,8 +60,8 @@ struct ProfileStoreLimitsTests {
     }
 }
 
-/// VIBE-9 / PRD 4.9: the 201st profile used to be saved, reported as saved,
-/// and cut off again by the next load (with the file copied aside).
+/// A 201st profile used to be saved and reported as saved, then cut off by
+/// the next load with the file copied aside. The store now refuses it.
 @Suite("Profile limit on save")
 @MainActor
 struct ProfileLimitOnSaveTests {
@@ -148,15 +149,49 @@ struct ProfileLimitOnSaveTests {
         #expect(store.profiles.count == 200)
         #expect(store.lastError?.isCatalogReadProblem == true)
         let kept = try files(in: dir).filter { $0.hasPrefix(ProfileStore.keptCopyPrefix) }
+        let copy = try #require(kept.first, "the over-limit file must be copied aside")
         #expect(kept.count == 1)
-        #expect(try Data(contentsOf: dir.appendingPathComponent(kept[0])) == original)
+        #expect(try Data(contentsOf: dir.appendingPathComponent(copy)) == original)
 
         _ = ProfileStore(directory: dir)
         #expect(try files(in: dir).filter { $0.hasPrefix(ProfileStore.keptCopyPrefix) }.count == 1)
     }
 
-    @Test("The limit message names the number")
-    func messageNamesLimit() {
-        #expect(ProfileStore.profileLimitMessage.contains("200"))
+    // The form paths: both go through captureCurrent. CGDisplayMode has no
+    // public initialiser, so the mode is read from the main display; nothing
+    // is applied to it.
+    private func liveDisplay() throws -> DisplayInfo {
+        let id = CGMainDisplayID()
+        let all = try #require(CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode])
+        let mode = try #require(all.first)
+        return DisplayInfo(id: id, name: "Test display", isMain: true, modes: [mode],
+                           currentMode: mode, groups: [])
+    }
+
+    @Test("Saving the current setup at 200 profiles is refused by both form paths and changes nothing")
+    func captureRefusedAtTheLimit() throws {
+        let dir = makeDirectory()
+        let original = try write(catalog(count: ProfileStore.maximumProfiles), to: dir)
+        let store = ProfileStore(directory: dir)
+        let display = try liveDisplay()
+
+        #expect(store.captureWholeSetup(name: "Whole", displays: [display]) == .rejectedTooManyProfiles)
+        #expect(store.captureCurrent(name: "Picked", displays: [display],
+                                     selection: [display.id: .specific]) == .rejectedTooManyProfiles)
+        #expect(try Data(contentsOf: dir.appendingPathComponent("profiles.json")) == original)
+        #expect(try files(in: dir) == ["profiles.json"])
+    }
+
+    @Test("The limit text is a catalog key with a translation that still names 200")
+    func messageIsLocalised() throws {
+        let message = ProfileStore.profileLimitMessage
+        #expect(message.contains("200"))
+        let missing = "<missing>"
+        #expect(Bundle.main.localizedString(forKey: message, value: missing, table: nil) != missing)
+        let slovakPath = try #require(Bundle.main.path(forResource: "sk", ofType: "lproj"))
+        let slovak = try #require(Bundle(path: slovakPath))
+        let translated = slovak.localizedString(forKey: message, value: missing, table: nil)
+        #expect(translated != missing && translated != message)
+        #expect(translated.contains("200"))
     }
 }

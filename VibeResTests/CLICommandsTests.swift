@@ -7,7 +7,7 @@ import Testing
 /// display write, so no live display is read or changed.
 @Suite("CLI current and set decisions")
 struct CLICommandsTests {
-    // A 60/120 Hz panel with HiDPI and native twins, as a laptop lists it.
+    // A laptop-like panel: two HiDPI rates and one native 1920x1080 mode.
     private let hidpi60 = StubDisplayMode.hiDPI(width: 1800, height: 1169, hz: 60, id: 1)
     private let hidpi120 = StubDisplayMode.hiDPI(width: 1800, height: 1169, hz: 120, id: 2)
     private let native1080 = StubDisplayMode(width: 1920, height: 1080, refreshRate: 60, ioDisplayModeID: 3)
@@ -27,8 +27,7 @@ struct CLICommandsTests {
             apply: { mode in
                 if failing { throw ResolutionSwitcher.Failure.applyMode(.failure) }
                 written.append(mode.ioDisplayModeID)
-            },
-            failureText: { "\($0)" }
+            }
         )
         applied = written
         return outcome
@@ -149,11 +148,59 @@ struct CLICommandsTests {
             spec: try spec("1800x1169"),
             modes: [StubDisplayMode](),
             isVariable: { _ in false },
-            apply: { _ in wrote = true },
-            failureText: { "\($0)" }
+            apply: { _ in wrote = true }
         )
         #expect(outcome.exitCode == 1)
         #expect(!wrote)
+    }
+
+    // MARK: what the command prints and exits with
+
+    private func report(_ text: String, failing: Bool = false) throws -> CLICommands.SetReport {
+        var ignored: [Int32] = []
+        let outcome = try set(text, applied: &ignored, failing: failing)
+        return CLICommands.report(outcome, displayName: "Built-in", requested: text,
+                                  describe: { "\($0.width)x\($0.height) @\($0.refreshHz ?? 0)Hz" })
+    }
+
+    @Test("A full success prints the mode on stdout, nothing on stderr, and exits 0")
+    func reportSuccess() throws {
+        let r = try report("1800x1169@120")
+        #expect(r == CLICommands.SetReport(stdout: "Built-in → 1800x1169 @120Hz", stderr: nil, exitCode: 0))
+    }
+
+    @Test("A fallback prints the mode on stdout, names what differed on stderr, and exits 2")
+    func reportFallback() throws {
+        let r = try report("1800x1169@144")
+        #expect(r.stdout == "Built-in → 1800x1169 @120Hz")
+        #expect(r.stderr == "warning: \"1800x1169@144\" was applied with differences: refresh rate 120 Hz instead of 144 Hz")
+        #expect(r.exitCode == 2)
+    }
+
+    @Test("A default HiDPI preference winning over a typed rate is reported as the rate it used")
+    func reportRateGivenUpForScale() throws {
+        // An exact native 1920x1080 @60 mode exists, but the default HiDPI
+        // preference scores the 50 Hz HiDPI mode (20) below it (50). The
+        // note must say what was used, not that nothing matched.
+        let hidpi50 = StubDisplayMode.hiDPI(width: 1920, height: 1080, hz: 50, id: 4)
+        let outcome = CLICommands.set(
+            spec: try spec("1920x1080@60"),
+            modes: [native1080, hidpi50],
+            isVariable: { _ in false },
+            apply: { _ in }
+        )
+        guard case .applied(let mode, let fallbacks) = outcome else { Issue.record("expected applied"); return }
+        #expect(mode.ioDisplayModeID == 4)
+        #expect(fallbacks == ["refresh rate 50 Hz instead of 60 Hz"])
+        #expect(outcome.exitCode == 2)
+    }
+
+    @Test("A failed write prints nothing on stdout, the error on stderr, and exits 1")
+    func reportFailure() throws {
+        let r = try report("1800x1169@120", failing: true)
+        #expect(r.stdout == nil)
+        #expect(r.stderr?.hasPrefix("error: ") == true)
+        #expect(r.exitCode == 1)
     }
 
     @Test("Only a typed -hidpi or -native counts as an explicit scale")

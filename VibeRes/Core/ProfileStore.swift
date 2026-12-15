@@ -551,7 +551,9 @@ final class ProfileStore {
         case rejectedTooManyProfiles
     }
 
-    /// What every surface says when `.rejectedTooManyProfiles` comes back.
+    /// The limit text in English, which is also the key of its translations
+    /// in the string catalog. The CLI prints it as is; the app's views name
+    /// the same key as a literal so the extractor sees it.
     nonisolated static var profileLimitMessage: String {
         "VibeRes keeps at most \(maximumProfiles) profiles. Delete one to make room for a new one."
     }

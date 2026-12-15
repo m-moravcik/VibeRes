@@ -259,21 +259,17 @@ func cmdSet(_ needle: String, _ specStr: String) {
         spec: spec,
         modes: display.modes,
         isVariable: display.isVariable,
-        apply: { try ResolutionSwitcher.apply($0, to: display.id) },
-        failureText: { $0.userFacingText }
+        apply: { try ResolutionSwitcher.apply($0, to: display.id) }
     )
-    switch outcome {
-    case .noMode:
-        fail("no mode close to \(spec.width)x\(spec.height) on \(display.name)")
-    case .failed(let text):
-        fail(text)
-    case .applied(let mode, let fallbacks):
-        print("\(display.name) → \(display.cliDescription(of: mode))")
-        if !fallbacks.isEmpty {
-            print2("warning: no exact match for \"\(specStr)\"; used \(fallbacks.joined(separator: ", "))")
-        }
-        exit(outcome.exitCode)
-    }
+    let report = CLICommands.report(
+        outcome,
+        displayName: display.name,
+        requested: specStr,
+        describe: { display.cliDescription(of: $0) }
+    )
+    if let line = report.stdout { print(line) }
+    if let line = report.stderr { print2(line) }
+    exit(report.exitCode)
 }
 
 @MainActor

@@ -288,7 +288,9 @@ private struct FirstProfileSaver: View {
             problem = nil
         case .rejectedDuplicateName:
             problem = String(localized: "onboarding.save.duplicate")
-        case .failedToSave, .rejectedEmpty, .rejectedEmptyName, .rejectedNotFound, .rejectedMultipleAnyExternal, .rejectedTooManyProfiles:
+        case .rejectedTooManyProfiles:
+            problem = String(localized: "VibeRes keeps at most 200 profiles. Delete one to make room for a new one.")
+        case .failedToSave, .rejectedEmpty, .rejectedEmptyName, .rejectedNotFound, .rejectedMultipleAnyExternal:
             problem = String(localized: "onboarding.save.failed")
         }
     }

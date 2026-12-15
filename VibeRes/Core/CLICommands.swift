@@ -41,6 +41,38 @@ enum CLICommands {
         }
     }
 
+    /// What `viberes set` prints and exits with, decided here so a test sees
+    /// the same streams and code the command emits. `stderr` carries its own
+    /// `error:` or `warning:` prefix.
+    struct SetReport: Equatable {
+        var stdout: String?
+        var stderr: String?
+        var exitCode: Int32
+    }
+
+    static func report<Mode>(
+        _ outcome: SetOutcome<Mode>,
+        displayName: String,
+        requested: String,
+        describe: (Mode) -> String
+    ) -> SetReport {
+        switch outcome {
+        case .noMode:
+            return SetReport(stdout: nil, stderr: "error: no mode listed for \(displayName)", exitCode: 1)
+        case .failed(let text):
+            return SetReport(stdout: nil, stderr: "error: \(text)", exitCode: 1)
+        case .applied(let mode, let fallbacks):
+            let warning = fallbacks.isEmpty
+                ? nil
+                : "warning: \"\(requested)\" was applied with differences: \(fallbacks.joined(separator: ", "))"
+            return SetReport(
+                stdout: "\(displayName) → \(describe(mode))",
+                stderr: warning,
+                exitCode: outcome.exitCode
+            )
+        }
+    }
+
     /// What the chosen mode differs in from what was typed. Only a choice the
     /// caller made can be missed: an omitted rate or `-hidpi`/`-native` has
     /// nothing to fall back from, whatever mode ends up chosen.
@@ -65,14 +97,13 @@ enum CLICommands {
         return differences
     }
 
-    /// Picks the closest mode and writes it through `apply`. Nothing is
-    /// written when no mode is close.
+    /// Picks the best-scoring mode and writes it through `apply`. Nothing is
+    /// written when the display lists no mode.
     static func set<Mode: DisplayModeProtocol>(
         spec: ResolutionSpec,
         modes: [Mode],
         isVariable: (Mode) -> Bool,
-        apply: (Mode) throws -> Void,
-        failureText: (Error) -> String
+        apply: (Mode) throws -> Void
     ) -> SetOutcome<Mode> {
         let request = ModeScoring.Request(
             width: spec.width,
@@ -87,7 +118,7 @@ enum CLICommands {
         do {
             try apply(mode)
         } catch {
-            return .failed(failureText(error))
+            return .failed(error.userFacingText)
         }
         return .applied(mode, fallbacks: fallbacks(of: mode, for: spec, isVariable: isVariable))
     }
