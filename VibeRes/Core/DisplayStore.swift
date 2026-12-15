@@ -619,6 +619,10 @@ final class DisplayStore {
                 }
             }
             lastError = nil
+            // A display found only by the live re-read is a member of the set
+            // now, so a later refresh that no longer lists it is a real
+            // disconnect and ends its trial.
+            lastDisplayIDs.insert(display)
             refreshingAfterOwnWrite = true
             refresh()
             refreshingAfterOwnWrite = false

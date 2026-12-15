@@ -397,6 +397,26 @@ struct ConfirmationTrialTests {
         #expect(desk.modeID(Self.a) == modes[0].ioDisplayModeID)
     }
 
+    @Test("A display found only by the live re-read ends its trial when it is unplugged afterwards")
+    func foundLiveDisplayUnplugEndsTrial() throws {
+        let (store, desk, modes) = try rig()
+        store.revert.recordBatch([(id: Self.b, name: "Mon 102", before: modes[2])])
+        desk.connected = [Self.b]
+        store.showForDemo(desk.snapshot)
+        desk.connected = [Self.a, Self.b]
+        store.demoSnapshot = { desk.snapshot }
+        store.apply(modes[1], to: Self.a, confirmFirst: true)
+        #expect(store.confirmationSecondsRemaining != nil)
+
+        desk.connected = [Self.b]
+        store.applySnapshot(desk.snapshot, triggeredByCallback: true)
+        desk.commits.removeAll()
+        store.updateConfirmation(at: .distantFuture)
+
+        #expect(store.confirmationSecondsRemaining == nil, "the countdown ended with its only display")
+        #expect(desk.commits.isEmpty, "nothing is written to the unplugged display")
+    }
+
     @Test("A repeated display ID in the wake signatures does not stop the app, and the trial's way back stays")
     func duplicateSignaturesTolerated() throws {
         let (store, desk, modes) = try rig()
