@@ -30,7 +30,7 @@ struct ApplyOutcomeNote: Equatable {
         )
         case notConnected(display: String)
         case noExternalConnected
-        case noUsableMode(display: String, width: Int, height: Int)
+        case noUsableMode(display: String, width: Int, height: Int, ceilingHz: Int? = nil)
         case indistinguishable(display: String)
         case failed(display: String, problem: UserFacingProblem)
 
@@ -231,7 +231,8 @@ struct ApplyOutcomeNote: Equatable {
             return .noUsableMode(
                 display: outcome.displayName,
                 width: outcome.requestedSize.width,
-                height: outcome.requestedSize.height
+                height: outcome.requestedSize.height,
+                ceilingHz: outcome.ceilingHz
             )
         case .skippedIndistinguishable:
             return .indistinguishable(display: outcome.displayName)
@@ -294,7 +295,16 @@ extension ApplyOutcomeNote.Detail {
                 comment: "A flexible profile matches any external monitor, but none is attached"
             ))
 
-        case let .noUsableMode(display, width, height):
+        case let .noUsableMode(display, width, height, ceilingHz?):
+            let mode = ApplyOutcomeNote.modeString(width: width, height: height, hz: nil)
+            return String(localized: LocalizedStringResource(
+                "note.detail.noModeUnderCeiling",
+                defaultValue: "\(display): no \(mode) mode at or below \(ceilingHz) Hz, the rate it runs at now. Left unchanged",
+                locale: locale,
+                comment: "A flexible profile skipped a display because every mode of the saved size is faster than the display runs now, which its link may not carry. 1: display, 2: saved size, 3: the display's current rate in Hz"
+            ))
+
+        case let .noUsableMode(display, width, height, nil):
             let mode = ApplyOutcomeNote.modeString(width: width, height: height, hz: nil)
             return String(localized: LocalizedStringResource(
                 "note.detail.noUsableMode",

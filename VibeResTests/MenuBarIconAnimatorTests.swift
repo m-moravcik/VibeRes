@@ -109,8 +109,13 @@ struct MenuBarIconAnimatorTests {
         let store = DisplayStore.forTesting()
         store.onModeSwitch = { animator.play() }
         store.applyMode = { _, _, _ in }
+        let modes = try #require(CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode])
+        let target = try aRealMode()
+        let running = try #require(modes.first { $0.ioDisplayModeID != target.ioDisplayModeID })
+        store.showForDemo([DisplayInfo(id: 4242, name: "Demo", isMain: false, modes: modes,
+                                       currentMode: running, groups: [])])
 
-        store.apply(try aRealMode(), to: 4242)
+        store.apply(target, to: 4242)
 
         #expect(animator.isTicking)
         #expect(animator.phase == 0)

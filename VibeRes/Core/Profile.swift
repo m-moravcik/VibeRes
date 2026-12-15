@@ -265,6 +265,18 @@ struct Profile: Identifiable, Codable, Hashable {
             case let (saved, current): return saved ?? current
             }
         }
+
+        /// The fastest rate a mode may have for this entry to take it on the
+        /// display that runs at `currentHz` now, or nil when nothing bounds it.
+        ///
+        /// `requestedHz` only biases the scoring, and size outweighs rate
+        /// there: with 1920×1080 at 60 Hz saved and a 30 Hz display offering
+        /// 1280×720 at 30 Hz and 1920×1080 at 60 Hz, the 60 Hz mode scores
+        /// better. So the ceiling is applied to the candidates, not the score.
+        func ceilingHz(currentHz: Int?) -> Int? {
+            guard case .anyExternal = matcher else { return nil }
+            return currentHz
+        }
     }
 
     /// True when applying this profile would touch any display currently connected.

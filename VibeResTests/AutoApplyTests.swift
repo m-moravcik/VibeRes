@@ -228,8 +228,8 @@ struct AutoApplyTests {
                       refreshHz: nil, isHiDPI: mode.isHiDPI)
     }
 
-    /// Built-in + LG + a projector nobody saved, all with no current mode so
-    /// every bound display is staged.
+    /// Built-in + LG + a projector nobody saved, all running a third mode, so
+    /// every bound display is staged and has a mode to go back to.
     private func mixedDesk() throws -> (store: ProfileStore, desk: Profile, displays: [DisplayInfo],
                                         staged: () -> [ResolutionSwitcher.BatchChange],
                                         lg: CGDisplayMode, flexible: CGDisplayMode) {
@@ -247,9 +247,12 @@ struct AutoApplyTests {
             sized(.anyExternal, "Any external", sizes.flexible),
         ])
         _ = store.add(desk)
+        let running = try #require(sizes.all.first {
+            $0.ioDisplayModeID != sizes.lg.ioDisplayModeID && $0.ioDisplayModeID != sizes.flexible.ioDisplayModeID
+        }, "need a third mode to run on")
         let displays = [(1, "Built-in"), (2, "LG UltraFine"), (3, "Projector")].map {
             DisplayInfo(id: CGDirectDisplayID($0.0), name: $0.1, isMain: false,
-                        modes: sizes.all, currentMode: nil, groups: [])
+                        modes: sizes.all, currentMode: running, groups: [])
         }
         return (store, desk, displays, { staged }, sizes.lg, sizes.flexible)
     }

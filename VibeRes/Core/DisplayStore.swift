@@ -562,7 +562,7 @@ final class DisplayStore {
     }
 
     func apply(_ mode: CGDisplayMode, to display: CGDirectDisplayID, confirmFirst: Bool = false) {
-        let info = displays.first(where: { $0.id == display })
+        var info = displays.first(where: { $0.id == display })
         // A click on the mode already in use changes nothing, so it arms no
         // countdown and leaves every older safety net as it was: a countdown
         // over nothing would time out into an older action's Revert, and
@@ -571,6 +571,24 @@ final class DisplayStore {
             Log.apply.info("apply: \(DisplayLabel.label(for: display)) already at \(mode.width)x\(mode.height), nothing to do", detail: info?.name)
             return
         }
+        // The mode to go back to must be known before anything is switched.
+        // Without it the change would be applied but never recorded, leaving
+        // the previous action's Revert and countdown in charge of a display
+        // they know nothing about, and "undo" would land on an older mode.
+        // A snapshot can lose the current mode, so read it once more; if it
+        // is still unknown, refuse and leave the history exactly as it was.
+        var before = info?.currentMode
+        if before == nil {
+            refresh()
+            before = displays.first(where: { $0.id == display })?.currentMode
+        }
+        guard let before else {
+            Log.apply.error("apply: \(DisplayLabel.label(for: display)) refused, current mode unknown", detail: info?.name)
+            lastError = .previousModeUnknown
+            return
+        }
+        info = displays.first(where: { $0.id == display }) ?? info
+        guard before.ioDisplayModeID != mode.ioDisplayModeID else { return }
         // Sizes tried while a countdown runs are one trial: Keep keeps all of
         // them, and the timeout or Revert takes each display back to the mode
         // it had before the trial, never to a size nobody kept.
@@ -583,7 +601,8 @@ final class DisplayStore {
             Log.apply.info("apply: \(DisplayLabel.label(for: display)) -> \(mode.width)x\(mode.height) @ \(mode.refreshHz ?? 0)Hz hidpi=\(mode.isHiDPI) confirmFirst=\(confirmFirst) joinsTrial=\(joinsTrial)", detail: info?.name)
             // Recorded only once the switch went through: a refused switch
             // changed nothing and must not replace the Revert already armed.
-            if let info, let current = info.currentMode {
+            if let info {
+                let current = before
                 if joinsTrial {
                     if !revert.entries.contains(where: { $0.displayID == display }) {
                         revert.record(displayID: display, displayName: info.name, before: current)

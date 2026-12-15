@@ -78,6 +78,13 @@ extension ProfileApplyPreview.Row {
 
         case .skippedNoMode:
             let size = ModeFormat.size(width: savedWidth, height: savedHeight)
+            if let ceilingHz {
+                return String(localized: LocalizedStringResource(
+                    "preview.row.noModeUnderCeiling",
+                    defaultValue: "no \(size) mode at or below \(ceilingHz) Hz, its current rate: skip",
+                    comment: "A flexible profile would skip this display because every mode of the saved size is faster than the display runs now. 1: the saved size, 2: the display's current rate in Hz"
+                ))
+            }
             return String(localized: LocalizedStringResource(
                 "preview.row.noUsableMode",
                 defaultValue: "no usable mode for \(size)",

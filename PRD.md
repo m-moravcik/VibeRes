@@ -191,7 +191,12 @@ against the code. "Evidence" names where it lives.
 - An "any external" entry's refresh rate is a ceiling, not a target: the
   display's current rate wins when it is lower. The saved rate was measured on
   another monitor, and CoreGraphics lists rates a link cannot carry (a 4K TV
-  behind a USB-C to HDMI adapter lists 60 Hz and goes dark on it).
+  behind a USB-C to HDMI adapter lists 60 Hz and goes dark on it). The ceiling
+  filters the candidates, in apply and in preview alike, rather than biasing a
+  score: a mode faster than the display runs is never picked, even when it is
+  the only one near the saved size. A display left with no safe mode is skipped
+  and the row says which rate it was held to. A mode whose rate the system does
+  not report passes only when it is the mode already running.
 - At most one "any external" entry per profile: more than one would have every
   entry match every external, and the last would win after blinking through the
   others.
@@ -250,7 +255,9 @@ room to negotiate.
   Explicit Revert ends that confirmation. A newer action (a profile,
   auto-apply, Make main display) ends it only when it changes something, so
   an unsuccessful or unchanged action keeps the original safety net. A click
-  on the mode already in use does nothing at all.
+  on the mode already in use does nothing at all. A change whose display has no
+  readable current mode is re-read once and otherwise refused before anything
+  is switched, so no older Revert or countdown is left in charge of it.
 - Sizes picked while a countdown runs are one trial: the countdown restarts,
   **Keep** makes every pick of the trial permanent, and the timeout or Revert
   takes each display back to its mode from before the trial.

@@ -38,6 +38,13 @@ extension UserFacingProblem {
                 comment: "Revert put the modes back but could not move the menu bar back"
             ))
 
+        case .previousModeUnknown:
+            return String(localized: LocalizedStringResource(
+                "problem.previousModeUnknown",
+                defaultValue: "The display's current mode could not be read, so nothing was changed.",
+                comment: "A change was refused because the mode to go back to is unknown, which would leave Revert and the countdown without a way back"
+            ))
+
         case .profilesUnreadable(nil):
             return String(localized: LocalizedStringResource(
                 "problem.profilesUnreadable",
