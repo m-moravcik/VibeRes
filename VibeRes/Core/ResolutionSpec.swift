@@ -10,6 +10,9 @@ struct ResolutionSpec: Equatable {
     var height: Int
     var refreshHz: Int?
     var preferHiDPI: Bool
+    /// `-hidpi` or `-native` was typed. Without it `preferHiDPI` is only a
+    /// scoring default, and landing on the other kind is not a fallback.
+    var hiDPIExplicit: Bool = false
     /// `vrr` after the rate: prefer the variable refresh (Adaptive Sync) mode
     /// over its fixed twin. See `ModeScoring.Request.preferVariable`.
     var preferVariable: Bool = false
@@ -27,9 +30,11 @@ struct ResolutionSpec: Equatable {
 
         if rest.hasSuffix("-native") {
             spec.preferHiDPI = false
+            spec.hiDPIExplicit = true
             rest.removeLast("-native".count)
         } else if rest.hasSuffix("-hidpi") {
             spec.preferHiDPI = true
+            spec.hiDPIExplicit = true
             rest.removeLast("-hidpi".count)
         }
 

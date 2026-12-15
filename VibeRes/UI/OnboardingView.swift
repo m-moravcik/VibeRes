@@ -288,7 +288,7 @@ private struct FirstProfileSaver: View {
             problem = nil
         case .rejectedDuplicateName:
             problem = String(localized: "onboarding.save.duplicate")
-        case .failedToSave, .rejectedEmpty, .rejectedEmptyName, .rejectedNotFound, .rejectedMultipleAnyExternal:
+        case .failedToSave, .rejectedEmpty, .rejectedEmptyName, .rejectedNotFound, .rejectedMultipleAnyExternal, .rejectedTooManyProfiles:
             problem = String(localized: "onboarding.save.failed")
         }
     }

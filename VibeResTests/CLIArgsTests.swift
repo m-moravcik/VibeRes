@@ -33,19 +33,19 @@ struct CLIArgsTests {
     @Test("-native suffix forces non-HiDPI preference")
     func nativeSuffix() {
         let spec = parse("2560x1440-native")
-        #expect(spec == Spec(width: 2560, height: 1440, refreshHz: nil, preferHiDPI: false))
+        #expect(spec == Spec(width: 2560, height: 1440, refreshHz: nil, preferHiDPI: false, hiDPIExplicit: true))
     }
 
     @Test("-hidpi suffix is explicit (default-equivalent)")
     func hidpiSuffix() {
         let spec = parse("1800x1169-hidpi")
-        #expect(spec == Spec(width: 1800, height: 1169, refreshHz: nil, preferHiDPI: true))
+        #expect(spec == Spec(width: 1800, height: 1169, refreshHz: nil, preferHiDPI: true, hiDPIExplicit: true))
     }
 
     @Test("Combined refresh + native suffix parses both")
     func combinedRefreshAndNative() {
         let spec = parse("1920x1080@60-native")
-        #expect(spec == Spec(width: 1920, height: 1080, refreshHz: 60, preferHiDPI: false))
+        #expect(spec == Spec(width: 1920, height: 1080, refreshHz: 60, preferHiDPI: false, hiDPIExplicit: true))
     }
 
     @Test("Garbage input returns nil")

@@ -323,6 +323,9 @@ final class ProfileStore {
         guard case .saved = nameVerdict(for: p.name, excluding: p.id) else {
             return nameVerdict(for: p.name, excluding: p.id)
         }
+        // After `load()`, so a profile another process just added counts.
+        // Updates and renames never come through here.
+        guard capacityVerdict() == .saved else { return .rejectedTooManyProfiles }
         return save(profiles + [p])
     }
 
@@ -338,6 +341,12 @@ final class ProfileStore {
         var catalog = profiles
         catalog[i] = p
         return save(catalog)
+    }
+
+    /// `.rejectedTooManyProfiles` when no profile can be added, else `.saved`.
+    /// Separate so the CLI can say so before it enumerates displays.
+    func capacityVerdict() -> SaveResult {
+        profiles.count < Self.maximumProfiles ? .saved : .rejectedTooManyProfiles
     }
 
     /// The refusal a name would earn, or `.saved` when it is acceptable.
@@ -536,6 +545,15 @@ final class ProfileStore {
         case rejectedDuplicateName(String)      // another profile holds the name
         case rejectedNotFound                   // the profile is no longer in the store
         case rejectedMultipleAnyExternal        // more than one `.anyExternal` entry
+        /// The catalog already holds `maximumProfiles`. Saving one more would
+        /// report success, and the next load would cut the newest profile
+        /// off again, so the add is refused instead.
+        case rejectedTooManyProfiles
+    }
+
+    /// What every surface says when `.rejectedTooManyProfiles` comes back.
+    nonisolated static var profileLimitMessage: String {
+        "VibeRes keeps at most \(maximumProfiles) profiles. Delete one to make room for a new one."
     }
 
     /// How many of the user's selected displays are no longer attached.

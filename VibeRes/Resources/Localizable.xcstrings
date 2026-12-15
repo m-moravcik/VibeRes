@@ -2875,6 +2875,48 @@
         }
       }
     },
+    "VibeRes keeps at most 200 profiles. Delete one to make room for a new one.": {
+      "comment": "Shown when a new profile is refused because 200 are already saved",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes uchovává nejvýše 200 profilů. Smaž jeden, aby se uvolnilo místo pro nový."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes speichert höchstens 200 Profile. Lösche eines, um Platz für ein neues zu schaffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes keeps at most 200 profiles. Delete one to make room for a new one."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes guarda como máximo 200 perfiles. Elimina uno para hacer sitio a uno nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes conserve au plus 200 profils. Supprimez-en un pour faire de la place à un nouveau."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VibeRes uchováva najviac 200 profilov. Zmažte jeden, aby sa uvoľnilo miesto pre nový."
+          }
+        }
+      }
+    },
     "Height": {
       "extractionState": "manual",
       "localizations": {
