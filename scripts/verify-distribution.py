@@ -13,15 +13,18 @@ stderr. They use only the public key, never a signing seed:
 
 Usage:
   verify-distribution.py --zip <absolute path> --appcast <absolute path>
-      [--public-key <base64>] [--version <x.y.z>] [--build <n>]
+      [--public-key <base64>]
 
-Defaults come from project.yml in this repository: SUPublicEDKey,
-MARKETING_VERSION and CURRENT_PROJECT_VERSION. Needs the cryptography package
-for Ed25519; without it the run fails rather than skipping a check.
+The version and build always come from project.yml in this repository
+(MARKETING_VERSION and CURRENT_PROJECT_VERSION); SUPublicEDKey is the default
+public key, and --public-key replaces it for a scratch key. Needs the
+cryptography package for Ed25519; without it the run fails rather than
+skipping a check.
 """
 
 import argparse
 import base64
+import io
 import os
 import plistlib
 import re
@@ -52,8 +55,6 @@ def main():
     parser.add_argument("--zip", required=True)
     parser.add_argument("--appcast", required=True)
     parser.add_argument("--public-key")
-    parser.add_argument("--version")
-    parser.add_argument("--build")
     args = parser.parse_args()
 
     for path in (args.zip, args.appcast):
@@ -61,8 +62,8 @@ def main():
             fail(f"use an absolute path: {path}")
 
     public_key_b64 = args.public_key or project_value("SUPublicEDKey")
-    version = args.version or project_value("MARKETING_VERSION")
-    build = args.build or project_value("CURRENT_PROJECT_VERSION")
+    version = project_value("MARKETING_VERSION")
+    build = project_value("CURRENT_PROJECT_VERSION")
 
     try:
         from cryptography.exceptions import InvalidSignature
@@ -84,7 +85,7 @@ def main():
 
     with open(args.zip, "rb") as handle:
         archive_bytes = handle.read()
-    with zipfile.ZipFile(args.zip) as archive:
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
         try:
             info = plistlib.loads(archive.read("VibeRes.app/Contents/Info.plist"))
         except KeyError:

@@ -323,7 +323,10 @@ If something fails midway, fix the cause and re-run via Actions → **Release** 
 
 ## After the release
 
-These checks run against the published ZIP and the public feed, not the local build. The team runs them after the Release workflow finishes. A failure stops the release, and the tap is not changed until steps 1 and 2 pass. The checks use only public keys; `scripts/verify-distribution.py` runs them and is the only place they are listed.
+These checks run against the published ZIP and the public feed, not the local build. They use only public keys, and `scripts/verify-distribution.py` runs the signature and metadata checks. A failure stops the release and is reported to the team.
+
+- In an automatic release, the Release workflow updates the tap during its own run, before these checks. The checks then confirm what the workflow published, and a failure is a reason to stop and report, not to edit the tap by hand.
+- In a manual fallback, the tap is written only after steps 1 and 2 pass (see the fallback's own order).
 
 1. Download the published asset into a new folder and compare its SHA-256 with the digest the workflow logged when it packaged the ZIP:
    ```bash
@@ -347,46 +350,71 @@ The release is complete only when all three steps pass.
 Use this to check the distribution steps before a real release. It makes no tag, push, release, tap change or keychain entry, and it uses no Developer ID certificate and no notary key.
 
 1. Build the ad-hoc Release app with `make app`, and zip it with `ditto -c -k --keepParent` into a new folder in your temporary folder, not in the repository.
-2. Create a scratch Ed25519 key in a new folder outside the repository and build a scratch appcast for the ZIP with `scripts/make-appcast.sh`, using that key. Then run `scripts/verify-distribution.py` with `--public-key` set to the scratch public key: the untouched ZIP must pass, a copy with one changed byte must fail, and a package of another version must fail. Stop at the first unexpected outcome.
+2. Prepare every input explicitly, outside the repository and outside the keychain:
+   - a scratch Ed25519 seed file in a new temporary folder, passed as `SPARKLE_EDDSA_PRIVATE_KEY_PATH` (`make-appcast.sh` falls back to the keychain when it is unset, so the variable is required here);
+   - `DERIVED_DATA` set to the Xcode derived data folder of this build;
+   - absolute paths for the ZIP and the output appcast in a new temporary folder, never the repository's `appcast.xml`.
+
+   Run `scripts/make-appcast.sh <zip> <scratch appcast>`, then check the scratch appcast with `scripts/verify-distribution.py --public-key <scratch public key>`. The checks must give these outcomes:
+   - the untouched ZIP passes;
+   - a copy with one changed byte and the same length is refused by the signature check, with the signature message;
+   - a separately and validly signed ZIP whose Info.plist names another version is refused by the version check, with the version message.
+
+   Stop at the first unexpected outcome, and treat a missing input as an error before anything runs.
 3. The rehearsal does not reach the published asset, the public feed, the tap or `SUPublicEDKey`; those are the [After the release](#after-the-release) steps.
 4. Move the scratch folder, including the key, to the Trash. Do not delete it directly.
 
 ## Manual fallback (only when the workflow cannot run)
 
-Use this only when the Release workflow is unavailable, and only with the team's approval. Pushing the tag starts the workflow, so the two must never run together. Run the fallback only from a `main` whose [Before the tag](#before-the-tag) checks passed. Run its commands as one script, not pasted line by line, so the restore in step 2 runs on any exit.
+Use this only when the Release workflow is unavailable, and only with the team's approval. Pushing the tag starts the workflow, so the two must never run together. Run the fallback only from a `main` whose [Before the tag](#before-the-tag) checks passed. Run its commands as one script with `set -euo pipefail`, not pasted line by line. The restore in step 9 then runs on any exit.
 
 1. Read the version from the checked `main` and keep it in this shell:
    ```bash
    VERSION="$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' project.yml)"
    [ -n "$VERSION" ] || { echo "error: no MARKETING_VERSION" >&2; exit 1; }
    ```
-2. Record the workflow's state and stop if a run is not finished. Keep the state for the restore in step 9:
+2. Record the workflow's state and stop on anything unexpected. Only `active` or `disabled_manually` are known states; any other value stops the fallback. Keep the state and a flag for the restore in step 9:
    ```bash
    WF_STATE_BEFORE="$(gh api repos/m-moravcik/VibeRes/actions/workflows/release.yml --jq .state)"
-   UNFINISHED="$(gh run list --repo m-moravcik/VibeRes --workflow release.yml --json status --jq '[.[] | select(.status != "completed")] | length')"
-   [ "$UNFINISHED" = 0 ] || { echo "error: a release run is not finished; do not start the fallback" >&2; exit 1; }
+   case "$WF_STATE_BEFORE" in active|disabled_manually) ;; *) echo "error: unknown workflow state $WF_STATE_BEFORE" >&2; exit 1 ;; esac
+   DISABLED_BY_US=0
    restore_workflow() {
-     if [ "$WF_STATE_BEFORE" = "active" ]; then gh workflow enable release.yml --repo m-moravcik/VibeRes; fi
+     if [ "$DISABLED_BY_US" = 1 ]; then gh workflow enable release.yml --repo m-moravcik/VibeRes; fi
    }
    trap restore_workflow EXIT
    ```
-   The restore runs on exit, including after an error. Only an `active` workflow is re-enabled; one that was already disabled stays disabled.
-3. Disable the workflow and confirm it: `gh workflow disable release.yml --repo m-moravcik/VibeRes`, then `gh api repos/m-moravcik/VibeRes/actions/workflows/release.yml --jq .state` must print `disabled_manually`. Otherwise stop.
-4. Build, sign, notarize, staple and package the ZIP with `make signed-app`. The ZIP lands in `artifacts/`; note its SHA-256.
-5. Push only the one tag, then create the release from the local ZIP:
+   The restore runs on exit, including after an error. It re-enables the workflow only when this fallback disabled it, so a workflow that was already disabled stays disabled.
+3. Disable the workflow only if it is `active`, then confirm both things before anything else happens:
    ```bash
-   git tag "v$VERSION" && git push origin "v$VERSION"
-   gh release create "v$VERSION" "artifacts/VibeRes-$VERSION.zip" --title "VibeRes $VERSION" --notes-file "release-notes/$VERSION.md"
+   if [ "$WF_STATE_BEFORE" = "active" ]; then
+     gh workflow disable release.yml --repo m-moravcik/VibeRes
+     DISABLED_BY_US=1
+   fi
+   [ "$(gh api repos/m-moravcik/VibeRes/actions/workflows/release.yml --jq .state)" = "disabled_manually" ] || { echo "error: the workflow is not disabled" >&2; exit 1; }
+   UNFINISHED="$(gh run list --repo m-moravcik/VibeRes --workflow release.yml --status queued --json databaseId --jq 'length')"
+   IN_PROGRESS="$(gh run list --repo m-moravcik/VibeRes --workflow release.yml --status in_progress --json databaseId --jq 'length')"
+   [ "$UNFINISHED" = 0 ] && [ "$IN_PROGRESS" = 0 ] || { echo "error: a release run is queued or running; do not start the fallback" >&2; exit 1; }
    ```
-6. Download the published asset back into a new folder and compare its SHA-256 with step 4. A difference stops the fallback:
+   Check the `queued` and `in_progress` sides after the disable, because a run can start between the state check and the disable.
+4. Build, sign, notarize, staple and package the ZIP with `make signed-app`. The ZIP lands in `artifacts/`; note its SHA-256. If the build fails, stop: nothing has been published yet.
+5. Push only the one tag, verify it, then create the release. Each line stops the script on a failure, and no later line runs after one:
+   ```bash
+   git tag "v$VERSION"
+   git push origin "v$VERSION"
+   [ "$(git ls-remote origin "refs/tags/v$VERSION^{}" | cut -f1)" = "$(git rev-parse HEAD)" ] || { echo "error: the remote tag is not this commit" >&2; exit 1; }
+   gh release create "v$VERSION" "artifacts/VibeRes-$VERSION.zip" --verify-tag --title "VibeRes $VERSION" --notes-file "release-notes/$VERSION.md"
+   ```
+   A failure at any line stops the fallback, including a failed tag push or a failed release creation. Do not create a release by any other command.
+6. Download the published asset back into a new folder and compare its SHA-256 with step 4. A difference stops the fallback before anything reaches the feed or the tap:
    ```bash
    DL="$(mktemp -d)"
    gh release download "v$VERSION" --pattern "VibeRes-$VERSION.zip" --dir "$DL"
+   [ "$(shasum -a 256 "$DL/VibeRes-$VERSION.zip" | cut -d' ' -f1)" = "<the SHA-256 from step 4>" ] || { echo "error: the published asset differs" >&2; exit 1; }
    ```
-7. Build the appcast from the downloaded asset, not the local file, into the download folder, and verify it before anything reaches `main`:
+7. Build the appcast from the downloaded asset, not the local file. Use the same explicit inputs as the [local rehearsal](#local-rehearsal-safe-publishes-nothing), with the key file from the team's approved store, not a path in the repository. Write the output into the download folder and verify it before anything reaches `main`:
    ```bash
-   DERIVED_DATA="<the Xcode derived data folder of this build>" scripts/make-appcast.sh "$DL/VibeRes-$VERSION.zip" "$DL/appcast.xml"
+   SPARKLE_EDDSA_PRIVATE_KEY_PATH="<the team's approved key file>" DERIVED_DATA="<the Xcode derived data folder of this build>" scripts/make-appcast.sh "$DL/VibeRes-$VERSION.zip" "$DL/appcast.xml"
    python3 scripts/verify-distribution.py --zip "$DL/VibeRes-$VERSION.zip" --appcast "$DL/appcast.xml"
    ```
 8. Copy the verified `$DL/appcast.xml` to the repository root, commit it to `main` and push it, as the workflow does.
-9. Fetch the public feed and run the [After the release](#after-the-release) step 2 checks on it. Then update the tap as step 3 says. Restore the workflow state from step 2 when the fallback ends, including when a step failed.
+9. Fetch the public feed and run the [After the release](#after-the-release) step 2 checks on it. Then update the tap as step 3 says. The restore in the trap from step 2 runs when the fallback ends, including when a step failed, and it re-enables the workflow only if step 3 disabled it.
