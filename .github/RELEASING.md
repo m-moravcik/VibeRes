@@ -355,7 +355,7 @@ Use this to check the distribution steps before a real release. It makes no tag,
    - `DERIVED_DATA` set to the Xcode derived data folder of this build;
    - absolute paths for the ZIP and the output appcast in a new temporary folder, never the repository's `appcast.xml`.
 
-   Run `scripts/make-appcast.sh <zip> <scratch appcast>`, then check the scratch appcast with `scripts/verify-distribution.py --public-key <scratch public key>`. The checks must give these outcomes:
+   Run `scripts/make-appcast.sh <zip> <scratch appcast>`, then check the scratch appcast with `scripts/verify-distribution.py --zip <absolute ZIP> --appcast <absolute scratch appcast> --public-key <scratch public key>`. The checks must give these outcomes:
    - the untouched ZIP passes;
    - a copy with one changed byte and the same length is refused by the signature check, with the signature message;
    - a separately and validly signed ZIP whose Info.plist names another version is refused by the version check, with the version message.
@@ -391,25 +391,31 @@ Use this only when the Release workflow is unavailable, and only with the team's
      DISABLED_BY_US=1
    fi
    [ "$(gh api repos/m-moravcik/VibeRes/actions/workflows/release.yml --jq .state)" = "disabled_manually" ] || { echo "error: the workflow is not disabled" >&2; exit 1; }
-   UNFINISHED="$(gh run list --repo m-moravcik/VibeRes --workflow release.yml --status queued --json databaseId --jq 'length')"
-   IN_PROGRESS="$(gh run list --repo m-moravcik/VibeRes --workflow release.yml --status in_progress --json databaseId --jq 'length')"
-   [ "$UNFINISHED" = 0 ] && [ "$IN_PROGRESS" = 0 ] || { echo "error: a release run is queued or running; do not start the fallback" >&2; exit 1; }
+   RUN_STATES="$(gh api --paginate "repos/m-moravcik/VibeRes/actions/workflows/release.yml/runs?per_page=100" --jq '.workflow_runs[].status')" || { echo "error: cannot read the release runs; do not start the fallback" >&2; exit 1; }
+   NOT_COMPLETED="$(printf '%s\n' "$RUN_STATES" | grep -v '^completed$' || true)"
+   [ -z "$NOT_COMPLETED" ] || { echo "error: a release run is not completed ($NOT_COMPLETED); do not start the fallback" >&2; exit 1; }
    ```
    Check the `queued` and `in_progress` sides after the disable, because a run can start between the state check and the disable.
-4. Build, sign, notarize, staple and package the ZIP with `make signed-app`. The ZIP lands in `artifacts/`; note its SHA-256. If the build fails, stop: nothing has been published yet.
+4. Move any earlier `artifacts/VibeRes-$VERSION.zip` to the Trash, so the file checked here is the one this build writes. Then build, sign, notarize, staple and package with `make signed-app`, with `OUTPUT_DIR` unset. Stop if the build fails, and stop if the ZIP is missing afterwards, since the signing script can finish without it:
+   ```bash
+   ARCHIVE="artifacts/VibeRes-$VERSION.zip"
+   [ -f "$ARCHIVE" ] || { echo "error: no fresh archive at $ARCHIVE" >&2; exit 1; }
+   ARCHIVE_SHA="$(shasum -a 256 "$ARCHIVE" | cut -d' ' -f1)"
+   ```
+   Later steps use `$ARCHIVE` and `$ARCHIVE_SHA`, not any other copy.
 5. Push only the one tag, verify it, then create the release. Each line stops the script on a failure, and no later line runs after one:
    ```bash
-   git tag "v$VERSION"
+   git tag -a "v$VERSION" -m "VibeRes $VERSION"
    git push origin "v$VERSION"
    [ "$(git ls-remote origin "refs/tags/v$VERSION^{}" | cut -f1)" = "$(git rev-parse HEAD)" ] || { echo "error: the remote tag is not this commit" >&2; exit 1; }
-   gh release create "v$VERSION" "artifacts/VibeRes-$VERSION.zip" --verify-tag --title "VibeRes $VERSION" --notes-file "release-notes/$VERSION.md"
+   gh release create "v$VERSION" "$ARCHIVE" --verify-tag --title "VibeRes $VERSION" --notes-file "release-notes/$VERSION.md"
    ```
    A failure at any line stops the fallback, including a failed tag push or a failed release creation. Do not create a release by any other command.
 6. Download the published asset back into a new folder and compare its SHA-256 with step 4. A difference stops the fallback before anything reaches the feed or the tap:
    ```bash
    DL="$(mktemp -d)"
    gh release download "v$VERSION" --pattern "VibeRes-$VERSION.zip" --dir "$DL"
-   [ "$(shasum -a 256 "$DL/VibeRes-$VERSION.zip" | cut -d' ' -f1)" = "<the SHA-256 from step 4>" ] || { echo "error: the published asset differs" >&2; exit 1; }
+   [ "$(shasum -a 256 "$DL/VibeRes-$VERSION.zip" | cut -d' ' -f1)" = "$ARCHIVE_SHA" ] || { echo "error: the published asset differs" >&2; exit 1; }
    ```
 7. Build the appcast from the downloaded asset, not the local file. Use the same explicit inputs as the [local rehearsal](#local-rehearsal-safe-publishes-nothing), with the key file from the team's approved store, not a path in the repository. Write the output into the download folder and verify it before anything reaches `main`:
    ```bash
