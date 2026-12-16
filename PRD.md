@@ -191,7 +191,15 @@ against the code. "Evidence" names where it lives.
 - An "any external" entry's refresh rate is a ceiling, not a target: the
   display's current rate wins when it is lower. The saved rate was measured on
   another monitor, and CoreGraphics lists rates a link cannot carry (a 4K TV
-  behind a USB-C to HDMI adapter lists 60 Hz and goes dark on it).
+  behind a USB-C to HDMI adapter lists 60 Hz and goes dark on it). The ceiling
+  filters the candidates, in apply and in preview alike, rather than biasing a
+  score: with a known limit (the lower of the saved and the running rate, or
+  whichever of them is known), a mode faster than it is never picked, even when
+  it is the only one near the saved size. A display left with no safe mode is
+  skipped and the row says which limit it was held to. Under a known limit, a
+  mode whose rate the system does not report passes only when it is the mode
+  already running. With neither rate known there is no limit, and every mode is
+  a candidate.
 - At most one "any external" entry per profile: more than one would have every
   entry match every external, and the last would win after blinking through the
   others.
@@ -250,7 +258,12 @@ room to negotiate.
   Explicit Revert ends that confirmation. A newer action (a profile,
   auto-apply, Make main display) ends it only when it changes something, so
   an unsuccessful or unchanged action keeps the original safety net. A click
-  on the mode already in use does nothing at all.
+  on the mode already in use does nothing at all. A hand-picked size on a
+  display whose current mode is unreadable is re-read once and otherwise
+  refused before anything is switched, so no older Revert or countdown is left
+  in charge of it; a profile refuses such a display at once. The refresh right
+  after a write never drops the new entry for a display the list briefly
+  omits; only a later refresh that still lacks it does.
 - Sizes picked while a countdown runs are one trial: the countdown restarts,
   **Keep** makes every pick of the trial permanent, and the timeout or Revert
   takes each display back to its mode from before the trial.

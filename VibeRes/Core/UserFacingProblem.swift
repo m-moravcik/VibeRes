@@ -24,6 +24,9 @@ enum UserFacingProblem: Equatable {
     case mainDisplayAdjusted
     /// Revert restored the modes but could not put the menu bar back.
     case previousMainNotRestored
+    /// The display's current mode could not be read, so a change could not be
+    /// undone. Refused before anything is switched.
+    case previousModeUnknown
     /// `profiles.json` is too large, does not decode, or cannot be opened.
     /// `keptAs` names the copy of the file kept beside it, when there is one.
     case profilesUnreadable(keptAs: String?)
@@ -48,6 +51,8 @@ enum UserFacingProblem: Equatable {
             return "main display set, but macOS adjusted the arrangement"
         case .previousMainNotRestored:
             return "the previous main display could not be restored; macOS adjusted the arrangement"
+        case .previousModeUnknown:
+            return "the display's current mode could not be read, so nothing was changed"
         case .profilesUnreadable(let keptAs?):
             return "Saved profiles could not be read. The original file is kept next to profiles.json as \(keptAs)."
         case .profilesUnreadable(nil):

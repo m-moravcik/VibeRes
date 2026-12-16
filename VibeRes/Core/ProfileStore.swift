@@ -711,6 +711,10 @@ final class ProfileStore {
             case applied                  // exact request honoured
             case appliedWithFallback      // got close, see fallback fields
             case alreadyApplied           // mode === current; nothing changed
+            /// The closest mode is the one already running, though it is not
+            /// what the entry asked for. Nothing is written, and it is not
+            /// reported as the saved setting.
+            case alreadyRunningFallback
             case skippedNoMatch           // nothing matched the matcher
             case skippedNoMode            // matched but no usable mode found
             /// Another entry of the profile names the same identity (identical
@@ -738,6 +742,9 @@ final class ProfileStore {
         /// never called VRR, Adaptive Sync's variable 160 always is.
         var requestedVRR = false
         var appliedVRR = false
+        /// Set on a `.skippedNoMode` outcome when the display lists modes but
+        /// none is shown to be within the entry's known rate limit (a mode whose rate is not reported counts as not shown), so it had no safe one.
+        var ceilingHz: Int?
 
         /// Slim mirror of DisplayMatcher kept on outcomes so summary copy can
         /// adapt to the matcher style without holding EDID identifiers in UI
@@ -773,6 +780,9 @@ final class ProfileStore {
                 return "\(displayName) → \(appliedMode)"
             case .alreadyApplied:
                 return "\(displayName) already at requested mode"
+            case .alreadyRunningFallback:
+                let req = Self.cliMode(requestedSize, hz: requestedHz, vrr: requestedVRR)
+                return "\(displayName): wanted \(req), already running \(appliedMode) (closest available); left unchanged"
             case .appliedWithFallback:
                 let req = Self.cliMode(requestedSize, hz: requestedHz, vrr: requestedVRR)
                 return "\(displayName): wanted \(req), used \(appliedMode) (closest available)"
@@ -782,7 +792,11 @@ final class ProfileStore {
                 case .specific: return "\(displayName) not connected"
                 }
             case .skippedNoMode:
-                return "\(displayName): no usable mode for \(Self.cliMode(requestedSize, hz: nil, vrr: false))"
+                let size = Self.cliMode(requestedSize, hz: nil, vrr: false)
+                if let ceilingHz {
+                    return "\(displayName): no mode for \(size) at or below \(ceilingHz)Hz, the limit for this display; left unchanged"
+                }
+                return "\(displayName): no usable mode for \(size)"
             case .skippedIndistinguishable:
                 return "\(displayName): cannot be told apart from an identical monitor; left unchanged"
             case .failed(let problem):
@@ -793,7 +807,7 @@ final class ProfileStore {
         var isProblem: Bool {
             switch status {
             case .applied, .alreadyApplied: return false
-            case .appliedWithFallback, .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return true
+            case .appliedWithFallback, .alreadyRunningFallback, .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return true
             }
         }
 
@@ -803,7 +817,7 @@ final class ProfileStore {
         var didChange: Bool {
             switch status {
             case .applied, .appliedWithFallback: return true
-            case .alreadyApplied, .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return false
+            case .alreadyApplied, .alreadyRunningFallback, .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return false
             }
         }
     }
@@ -1025,7 +1039,22 @@ final class ProfileStore {
                         requestedHz: hz,
                         appliedSize: nil,
                         appliedHz: nil,
-                        status: .skippedNoMode
+                        status: .skippedNoMode,
+                        ceilingHz: Self.skipCeiling(on: info, entry: entry)
+                    ))
+                    continue
+                }
+                // A display whose current mode cannot be read has no mode to
+                // go back to, so Revert could not undo it. Left alone.
+                guard info.currentMode != nil else {
+                    outcomes.append(ApplyOutcome(
+                        displayName: info.name,
+                        matcherKind: mk,
+                        requestedSize: PointSize(width: entry.pointWidth, height: entry.pointHeight),
+                        requestedHz: hz,
+                        appliedSize: nil,
+                        appliedHz: nil,
+                        status: .failed(.previousModeUnknown)
                     ))
                     continue
                 }
@@ -1045,7 +1074,7 @@ final class ProfileStore {
                         requestedHz: hz,
                         appliedSize: PointSize(width: mode.width, height: mode.height),
                         appliedHz: mode.refreshHz,
-                        status: .alreadyApplied,
+                        status: isExact ? .alreadyApplied : .alreadyRunningFallback,
                         requestedVRR: labels.requested,
                         appliedVRR: labels.applied
                     ))
@@ -1410,7 +1439,23 @@ final class ProfileStore {
                         savedWidth: entry.pointWidth,
                         savedHeight: entry.pointHeight,
                         savedHz: hz,
-                        savedIsHiDPI: entry.isHiDPI
+                        savedIsHiDPI: entry.isHiDPI,
+                        ceilingHz: Self.skipCeiling(on: info, entry: entry)
+                    ))
+                    continue
+                }
+                // The same refusal `applyDetailed` makes, so the preview never
+                // promises a switch that apply will not do.
+                guard info.currentMode != nil else {
+                    rows.append(ProfileApplyPreview.Row(
+                        id: UUID(),
+                        displayName: info.name,
+                        action: .skippedNoMode,
+                        savedWidth: entry.pointWidth,
+                        savedHeight: entry.pointHeight,
+                        savedHz: hz,
+                        savedIsHiDPI: entry.isHiDPI,
+                        modeUnreadable: true
                     ))
                     continue
                 }
@@ -1465,8 +1510,32 @@ final class ProfileStore {
     /// the VRR twin where there is one and the closest fixed mode where there
     /// is not; a fixed entry gets the fixed twin.
     private func bestMatch(on info: DisplayInfo, entry: Profile.Entry, refreshHz: Int?) -> CGDisplayMode? {
+        Self.bestMode(info.modes, current: info.currentMode, entry: entry,
+                      refreshHz: refreshHz, isVariable: info.isVariable)
+    }
+
+    /// Modes the entry may take: all of them, or for an `.anyExternal` entry
+    /// with a known limit (`Profile.Entry.requestedHz`: the lower of the saved
+    /// and the running rate, or whichever is known) only those no faster than
+    /// it. Under that limit a mode whose rate CoreGraphics does not report
+    /// cannot be shown to be slow enough, so only the running mode itself
+    /// passes. With neither rate known there is no limit and every mode stays.
+    static func candidateModes<Mode: DisplayModeProtocol>(
+        _ modes: [Mode], current: Mode?, entry: Profile.Entry
+    ) -> [Mode] {
+        guard let ceiling = entry.ceilingHz(currentHz: current?.refreshHz) else { return modes }
+        return modes.filter { mode in
+            if let hz = mode.refreshHz { return hz <= ceiling }
+            return mode.ioDisplayModeID == current?.ioDisplayModeID
+        }
+    }
+
+    static func bestMode<Mode: DisplayModeProtocol>(
+        _ modes: [Mode], current: Mode?, entry: Profile.Entry, refreshHz: Int?,
+        isVariable: (Mode) -> Bool = { _ in false }
+    ) -> Mode? {
         ModeScoring.bestMatch(
-            in: info.modes,
+            in: candidateModes(modes, current: current, entry: entry),
             request: ModeScoring.Request(
                 width: entry.pointWidth,
                 height: entry.pointHeight,
@@ -1474,8 +1543,15 @@ final class ProfileStore {
                 preferHiDPI: entry.isHiDPI,
                 preferVariable: entry.isVariableRefresh
             ),
-            isVariable: info.isVariable
+            isVariable: isVariable
         )
+    }
+
+    /// The rate that made an entry skip a display: set only when the display
+    /// lists modes and the ceiling left none of them.
+    static func skipCeiling(on info: DisplayInfo, entry: Profile.Entry) -> Int? {
+        guard !info.modes.isEmpty else { return nil }
+        return entry.ceilingHz(currentHz: info.currentMode?.refreshHz)
     }
 
     /// The picked mode is what the entry asked for: size, rate, scale and

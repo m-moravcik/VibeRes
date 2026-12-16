@@ -367,15 +367,16 @@ func cmdProfileApply(_ name: String) {
     let profile = requireProfile(name, in: store)
     let displays = DisplayManager.snapshot()
     let result = store.applyDetailed(profile, displays: displays)
-    var hadProblem = false
+    // The same classification the tests check: any problem outcome exits 2.
+    var hadProblem = result.outcomes.contains(where: \.isProblem)
     print("# applied profile \"\(profile.name)\"")
     for o in result.outcomes {
         let icon: String
         switch o.status {
         case .applied: icon = "✓"
         case .alreadyApplied: icon = "="
-        case .appliedWithFallback: icon = "~"; hadProblem = true
-        case .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: icon = "✗"; hadProblem = true
+        case .appliedWithFallback, .alreadyRunningFallback: icon = "~"
+        case .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: icon = "✗"
         }
         print("  \(icon) \(o.summary)")
     }

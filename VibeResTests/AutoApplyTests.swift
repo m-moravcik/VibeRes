@@ -228,12 +228,22 @@ struct AutoApplyTests {
                       refreshHz: nil, isHiDPI: mode.isHiDPI)
     }
 
-    /// Built-in + LG + a projector nobody saved, all with no current mode so
-    /// every bound display is staged.
+    /// Built-in + LG + a projector nobody saved, each running the mode it is
+    /// not offered, so every display is staged and has a mode to go back to.
     private func mixedDesk() throws -> (store: ProfileStore, desk: Profile, displays: [DisplayInfo],
                                         staged: () -> [ResolutionSwitcher.BatchChange],
                                         lg: CGDisplayMode, flexible: CGDisplayMode) {
-        let sizes = try twoSizes()
+        // Each display is offered only its own target and runs the other
+        // one, so none starts on its target whatever order or rates this Mac
+        // lists its modes in. The flexible target is the slower of the two
+        // (an unknown rate sorts last), so the projector's rate limit, its
+        // running rate, never excludes it.
+        let base = try twoSizes()
+        let faster = base.lg
+        let slower = base.flexible
+        let (lgMode, flexibleMode) = (faster.refreshHz ?? Int.max) >= (slower.refreshHz ?? Int.max)
+            ? (faster, slower) : (slower, faster)
+        let sizes = (lg: lgMode, flexible: flexibleMode)
         let store = makeStore()
         store.displayMatches = Self.identity
         var staged: [ResolutionSwitcher.BatchChange] = []
@@ -247,9 +257,12 @@ struct AutoApplyTests {
             sized(.anyExternal, "Any external", sizes.flexible),
         ])
         _ = store.add(desk)
-        let displays = [(1, "Built-in"), (2, "LG UltraFine"), (3, "Projector")].map {
+        // Each display is offered only its own target, so no pick can fall
+        // on another entry's mode whatever the Mac's modes score.
+        let displays = [(1, "Built-in", lgMode, flexibleMode), (2, "LG UltraFine", lgMode, flexibleMode),
+                        (3, "Projector", flexibleMode, lgMode)].map {
             DisplayInfo(id: CGDirectDisplayID($0.0), name: $0.1, isMain: false,
-                        modes: sizes.all, currentMode: nil, groups: [])
+                        modes: [$0.2], currentMode: $0.3, groups: [])
         }
         return (store, desk, displays, { staged }, sizes.lg, sizes.flexible)
     }
@@ -271,6 +284,7 @@ struct AutoApplyTests {
         let result = desk.store.autoApply(to: desk.displays)
 
         #expect(result != nil, "the mixed profile covers every connected display")
+        #expect(result?.outcomes.filter { $0.displayName == "LG UltraFine" }.count == 1)
         expectOwnModes(desk.staged(), lg: desk.lg, flexible: desk.flexible)
     }
 

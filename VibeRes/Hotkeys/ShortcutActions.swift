@@ -114,7 +114,7 @@ enum ShortcutActions {
     static func missedSomething(_ result: ProfileStore.ProfileApplyResult) -> Bool {
         let outcomeMissed = result.outcomes.contains { outcome in
             switch outcome.status {
-            case .applied, .alreadyApplied, .appliedWithFallback: return false
+            case .applied, .alreadyApplied, .appliedWithFallback, .alreadyRunningFallback: return false
             case .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return true
             }
         }
@@ -128,7 +128,7 @@ enum ShortcutActions {
     static func landedNothing(_ result: ProfileStore.ProfileApplyResult) -> Bool {
         let landed = result.outcomes.contains { outcome in
             switch outcome.status {
-            case .applied, .alreadyApplied, .appliedWithFallback: return true
+            case .applied, .alreadyApplied, .appliedWithFallback, .alreadyRunningFallback: return true
             case .skippedNoMatch, .skippedNoMode, .skippedIndistinguishable, .failed: return false
             }
         }

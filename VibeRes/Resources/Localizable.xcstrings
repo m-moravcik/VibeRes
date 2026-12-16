@@ -9531,6 +9531,48 @@
         }
       }
     },
+    "note.detail.noModeUnderCeiling": {
+      "comment": "A flexible profile skipped a display because no mode of the saved size is shown to be within the limit for that display (the lower of the saved and the running rate; one with an unreported rate is not), which its link may not carry. 1: display, 2: saved size, 3: the limit in Hz",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: žádný režim %2$@ do %3$lld Hz, což je limit pro tento displej. Zůstal beze změny"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: kein Modus %2$@ bis %3$lld Hz, dem Limit für diesen Bildschirm. Unverändert gelassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: no %2$@ mode at or below %3$lld Hz, the limit for this display. Left unchanged"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: ningún modo %2$@ de hasta %3$lld Hz, el límite de esta pantalla. No se ha cambiado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : aucun mode %2$@ jusqu’à %3$lld Hz, la limite de cet écran. Laissé inchangé"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: žiadny režim %2$@ do %3$lld Hz, čo je limit pre tento displej. Zostal nezmenený"
+          }
+        }
+      }
+    },
     "note.detail.notConnected": {
       "extractionState": "manual",
       "localizations": {
@@ -10435,37 +10477,37 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nepřipojené: %1$@. Ostatní displeje se nastaví podle profilu."
+            "value": "Nepřipojené: %1$@."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht angeschlossen: %1$@. Die anderen Bildschirme werden wie gespeichert eingestellt."
+            "value": "Nicht angeschlossen: %1$@."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not connected: %1$@. The other displays will apply as saved."
+            "value": "Not connected: %1$@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No conectadas: %1$@. Las demás pantallas se aplicarán como se guardaron."
+            "value": "No conectadas: %1$@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non connectés : %1$@. Les autres écrans seront réglés comme enregistrés."
+            "value": "Non connectés : %1$@."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nepripojené: %1$@. Ostatné displeje sa nastavia podľa profilu."
+            "value": "Nepripojené: %1$@."
           }
         }
       }
@@ -10973,6 +11015,90 @@
         }
       }
     },
+    "preview.row.noModeUnderCeiling": {
+      "comment": "A flexible profile would skip this display because no mode of the saved size is shown to be within its limit (the lower of the saved and the running rate; one with an unreported rate is not). 1: the saved size, 2: the limit in Hz",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "žádný režim %1$@ do %2$lld Hz, jeho limitu: přeskočit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kein Modus %1$@ bis %2$lld Hz, dem Limit: überspringen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no %1$@ mode at or below %2$lld Hz, its limit: skip"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ningún modo %1$@ de hasta %2$lld Hz, su límite: omitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aucun mode %1$@ jusqu’à %2$lld Hz, sa limite : ignorer"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "žiadny režim %1$@ do %2$lld Hz, jeho limitu: preskočiť"
+          }
+        }
+      }
+    },
+    "preview.row.modeUnreadable": {
+      "comment": "The display's current mode could not be read, so applying is refused because Revert would have nothing to go back to",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktuální režim nelze přečíst: přeskočit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktueller Modus nicht lesbar: überspringen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "current mode unreadable: skip"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modo actual ilegible: omitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mode actuel illisible : ignorer"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aktuálny režim sa nedá prečítať: preskočiť"
+          }
+        }
+      }
+    },
     "preview.row.notConnected": {
       "comment": "The entry's display is not attached, so it will be skipped",
       "extractionState": "manual",
@@ -11263,6 +11389,48 @@
           "stringUnit": {
             "state": "translated",
             "value": "Predchádzajúci hlavný displej sa nepodarilo obnoviť. macOS upravil rozloženie."
+          }
+        }
+      }
+    },
+    "problem.previousModeUnknown": {
+      "comment": "A change was refused because the mode to go back to is unknown, which would leave Revert and the countdown without a way back",
+      "extractionState": "manual",
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktuální režim displeje se nepodařilo přečíst, proto se nic nezměnilo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der aktuelle Modus des Bildschirms konnte nicht gelesen werden, daher wurde nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The display's current mode could not be read, so nothing was changed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el modo actual de la pantalla, así que no se ha cambiado nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mode actuel de l’écran n’a pas pu être lu, donc rien n’a été modifié."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktuálny režim displeja sa nepodarilo prečítať, preto sa nič nezmenilo."
           }
         }
       }
