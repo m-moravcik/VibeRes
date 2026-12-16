@@ -82,7 +82,6 @@ def main():
         except (InvalidSignature, ValueError):
             return False
 
-    # 1. The archive holds the app at the expected version and build.
     with open(args.zip, "rb") as handle:
         archive_bytes = handle.read()
     with zipfile.ZipFile(args.zip) as archive:
@@ -95,7 +94,6 @@ def main():
         fail(f"the ZIP holds {found[0]} ({found[1]}), expected {version} ({build})")
     print(f"ok 1: the ZIP holds VibeRes {version} ({build})")
 
-    # 2. The appcast offers that version and build, for this exact length.
     with open(args.appcast, "rb") as handle:
         feed_bytes = handle.read()
     item = ET.fromstring(feed_bytes.split(b"<!-- sparkle-signatures", 1)[0]).find("channel/item")
@@ -115,13 +113,12 @@ def main():
         fail(f"the enclosure length {enclosure.get('length')} differs from the ZIP's {len(archive_bytes)} bytes")
     print(f"ok 2: the appcast offers {version} ({build}) at {len(archive_bytes)} bytes")
 
-    # 3. The enclosure signature verifies the ZIP's bytes.
     enclosure_signature = enclosure.get(SPARKLE + "edSignature")
     if not enclosure_signature or not verifies(enclosure_signature, archive_bytes):
         fail("the enclosure signature does not verify the ZIP under the public key")
     print("ok 3: the enclosure signature verifies the ZIP under the public key")
 
-    # 4. The feed's own signature covers the bytes before its trailer.
+    # The client requires the feed signature too (SURequireSignedFeed), so the feed signature is checked as well as the enclosure's.
     trailer = TRAILER.search(feed_bytes)
     if not trailer:
         fail("the appcast has no sparkle-signatures trailer; SURequireSignedFeed clients refuse it")

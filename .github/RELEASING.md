@@ -347,11 +347,7 @@ The release is complete only when all three steps pass.
 Use this to check the distribution steps before a real release. It makes no tag, push, release, tap change or keychain entry, and it uses no Developer ID certificate and no notary key.
 
 1. Build the ad-hoc Release app with `make app`, and zip it with `ditto -c -k --keepParent` into a new folder in your temporary folder, not in the repository.
-2. Run the rehearsal with absolute paths:
-   ```bash
-   DERIVED_DATA="<the Xcode derived data folder of this build>" scripts/rehearse-distribution.sh "<zip>" "<new scratch folder>"
-   ```
-   It writes a scratch key into the scratch folder, builds a scratch appcast with `scripts/make-appcast.sh`, and checks with the verifier that the untouched ZIP verifies, that a changed byte is refused, and that a package of another version is refused. It stops at the first unexpected outcome.
+2. Create a scratch Ed25519 key in a new folder outside the repository and build a scratch appcast for the ZIP with `scripts/make-appcast.sh`, using that key. Then run `scripts/verify-distribution.py` with `--public-key` set to the scratch public key: the untouched ZIP must pass, a copy with one changed byte must fail, and a package of another version must fail. Stop at the first unexpected outcome.
 3. The rehearsal does not reach the published asset, the public feed, the tap or `SUPublicEDKey`; those are the [After the release](#after-the-release) steps.
 4. Move the scratch folder, including the key, to the Trash. Do not delete it directly.
 
