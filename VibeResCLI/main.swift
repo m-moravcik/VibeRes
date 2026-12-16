@@ -62,22 +62,6 @@ extension DisplayInfo {
 // `ResolutionSpec` lives in VibeRes/Core so the unit tests reach the real
 // parser.
 
-// MARK: - Best-match scoring (mirrors SetResolutionIntent)
-
-func bestMatch(on display: DisplayInfo, spec: ResolutionSpec) -> CGDisplayMode? {
-    ModeScoring.bestMatch(
-        in: display.modes,
-        request: ModeScoring.Request(
-            width: spec.width,
-            height: spec.height,
-            refreshHz: spec.refreshHz,
-            preferHiDPI: spec.preferHiDPI,
-            preferVariable: spec.preferVariable
-        ),
-        isVariable: display.isVariable
-    )
-}
-
 // MARK: - Profile lookup
 
 /// Opens the catalog for one command and reports what reading it found.
@@ -138,6 +122,8 @@ func failOnRejection(_ result: ProfileStore.SaveResult) {
         fail("that profile is no longer in the store")
     case .rejectedEmpty:
         fail("no displays selected for the profile")
+    case .rejectedTooManyProfiles:
+        fail(ProfileStore.profileLimitMessage)
     case .rejectedMultipleAnyExternal:
         fail("a profile can have at most one 'any external' entry; remove --any-external from one of the displays")
     }
@@ -242,11 +228,15 @@ func cmdModes(_ needle: String) {
 
 func cmdCurrent(_ needle: String?) {
     let displays = DisplayManager.snapshot()
-    let targets: [DisplayInfo] = needle.flatMap { DisplayInfo.find($0, in: displays).map { [$0] } } ?? displays
-    if targets.isEmpty {
-        if let n = needle { fail("no display matching \"\(n)\"") }
+    let targets: [DisplayInfo]
+    switch CLICommands.currentTargets(needle: needle, displays: displays, find: DisplayInfo.find) {
+    case .displays(let found):
+        targets = found
+    case .noneConnected:
         print("(no displays connected)")
         return
+    case .unknown(let name):
+        fail("no display matching \"\(name)\"")
     }
     for d in targets {
         if let cur = d.currentMode {
@@ -265,15 +255,21 @@ func cmdSet(_ needle: String, _ specStr: String) {
     guard let spec = ResolutionSpec.parse(specStr) else {
         fail("could not parse mode spec \"\(specStr)\". Try \"1800x1169@120\".")
     }
-    guard let mode = bestMatch(on: display, spec: spec) else {
-        fail("no mode close to \(spec.width)x\(spec.height) on \(display.name)")
-    }
-    do {
-        try ResolutionSwitcher.apply(mode, to: display.id)
-        print("\(display.name) → \(display.cliDescription(of: mode))")
-    } catch {
-        fail(error.userFacingText)
-    }
+    let outcome = CLICommands.set(
+        spec: spec,
+        modes: display.modes,
+        isVariable: display.isVariable,
+        apply: { try ResolutionSwitcher.apply($0, to: display.id) }
+    )
+    let report = CLICommands.report(
+        outcome,
+        displayName: display.name,
+        requested: specStr,
+        describe: { display.cliDescription(of: $0) }
+    )
+    if let line = report.stdout { print(line) }
+    if let line = report.stderr { print2(line) }
+    exit(report.exitCode)
 }
 
 @MainActor
@@ -301,6 +297,7 @@ func cmdProfileSave(_ name: String, args: [String]) {
     // what is plugged in, and answering "no displays connected" to someone who
     // typed a blank name is answering a question they did not ask.
     failOnRejection(store.nameVerdict(for: name))
+    failOnRejection(store.capacityVerdict())
     let displays = DisplayManager.snapshot()
     guard !displays.isEmpty else { fail("no displays connected") }
 

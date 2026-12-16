@@ -178,7 +178,7 @@ struct OnboardingView: View {
 ///
 /// Saving is explicit. Next moves on without saving, because a profile the
 /// user did not ask for would be a pill they have to work out how to delete.
-private struct FirstProfileSaver: View {
+struct FirstProfileSaver: View {
     @Environment(ProfileStore.self) private var profiles
     @Environment(DisplayStore.self) private var displays
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -279,17 +279,30 @@ private struct FirstProfileSaver: View {
 
     private func save() {
         guard !canonicalName.isEmpty else { return }
-        switch profiles.captureWholeSetup(name: canonicalName, displays: displays.displays) {
+        let result = profiles.captureWholeSetup(name: canonicalName, displays: displays.displays)
+        switch result {
         case .saved, .savedWithMissingDisplays:
             savedName = canonicalName
             hasAmbiguousDisplays = !DisplayIdentity.ambiguous(
                 displays.displays.filter { $0.currentMode != nil }.map { DisplayIdentity.capture($0.id) }
             ).isEmpty
             problem = nil
+        default:
+            problem = Self.problemText(for: result)
+        }
+    }
+
+    /// The line shown under the name field for a refused save.
+    static func problemText(for result: ProfileStore.SaveResult) -> String? {
+        switch result {
+        case .rejectedTooManyProfiles:
+            return String(localized: "VibeRes keeps at most 200 profiles. Delete one to make room for a new one.")
         case .rejectedDuplicateName:
-            problem = String(localized: "onboarding.save.duplicate")
+            return String(localized: "onboarding.save.duplicate")
         case .failedToSave, .rejectedEmpty, .rejectedEmptyName, .rejectedNotFound, .rejectedMultipleAnyExternal:
-            problem = String(localized: "onboarding.save.failed")
+            return String(localized: "onboarding.save.failed")
+        case .saved, .savedWithMissingDisplays:
+            return nil
         }
     }
 }

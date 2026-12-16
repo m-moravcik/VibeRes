@@ -233,6 +233,34 @@ struct CLIIntegrationTests {
         #expect(result.stderr.contains("already exists"))
     }
 
+    @Test("A 201st profile is refused with the limit explained, and the catalog is untouched")
+    func profileLimitRefused() throws {
+        let dir = try temporaryDirectory()
+        try writeCatalog((0..<ProfileStore.maximumProfiles).map { profile("P\($0)") }, to: dir)
+        let file = dir.appendingPathComponent("profiles.json")
+        let before = try Data(contentsOf: file)
+
+        let result = try run(["profile", "save", "One too many"], profileDirectory: dir)
+
+        #expect(result.status == 1)
+        #expect(result.stderr.contains("200 profiles"), "got: \(result.stderr)")
+        #expect(result.stdout.isEmpty)
+        #expect(try Data(contentsOf: file) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["profiles.json"])
+    }
+
+    @Test(
+        "current with an unknown display prints nothing, errors on stderr and exits 1",
+        .enabled(if: CLIIntegrationTests.hasActiveDisplay)
+    )
+    func currentUnknownDisplay() throws {
+        let dir = try temporaryDirectory()
+        let result = try run(["current", "no-such-display-\(UUID().uuidString)"], profileDirectory: dir)
+        #expect(result.status == 1)
+        #expect(result.stdout.isEmpty)
+        #expect(result.stderr.contains("no display matching"))
+    }
+
     @Test("Renaming onto an existing name is refused, and says nothing about renaming")
     func renameOntoExistingRefused() throws {
         let dir = try temporaryDirectory()

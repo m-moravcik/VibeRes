@@ -777,6 +777,8 @@ struct ProfilesSection: View {
             return
         case .rejectedMultipleAnyExternal:
             announce("Only one entry can match 'any external monitor'. Remove or lock the duplicates first.", tone: .problem)
+        case .rejectedTooManyProfiles:
+            announce("VibeRes keeps at most 200 profiles. Delete one to make room for a new one.", tone: .problem)
         case .rejectedEmpty:
             announce("Keep at least one entry to save the profile.", tone: .problem)
         case .rejectedDuplicateName(let name):
@@ -834,6 +836,8 @@ struct ProfilesSection: View {
             return
         case .rejectedMultipleAnyExternal:
             announce("Only one display can be set to 'match any external monitor'. Lock the others to a specific monitor instead.", tone: .problem)
+        case .rejectedTooManyProfiles:
+            announce("VibeRes keeps at most 200 profiles. Delete one to make room for a new one.", tone: .problem)
         case .rejectedEmpty:
             announce("Pick at least one display to save.", tone: .problem)
         case .rejectedDuplicateName(let name):
@@ -919,7 +923,7 @@ struct ProfilesSection: View {
             announce("A profile named '\(name)' already exists. Pick another name.", tone: .problem)
         case .failedToSave:
             return
-        case .rejectedEmptyName, .rejectedEmpty, .rejectedMultipleAnyExternal, .rejectedNotFound:
+        case .rejectedEmptyName, .rejectedEmpty, .rejectedMultipleAnyExternal, .rejectedNotFound, .rejectedTooManyProfiles:
             announce("Could not rename the profile.", tone: .problem)
             mode = .idle
         }
