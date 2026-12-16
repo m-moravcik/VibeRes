@@ -2,7 +2,8 @@
 
 VibeRes ships releases automatically through the
 [`release.yml`](workflows/release.yml) workflow. A tag push (`vX.Y.Z`) drives
-end-to-end publication.
+end-to-end publication. The [manual fallback](#manual-fallback-no-action) is
+only for when that workflow cannot run, and it must not run alongside it.
 
 Releases are **signed with a Developer ID certificate and notarized by Apple**.
 Without that, macOS quarantines the downloaded ZIP and users get "VibeRes is
@@ -237,6 +238,49 @@ machine, so it needs no notarization. If the CLI is ever shipped as a
 pre-built binary, it needs its own Developer ID signature — and
 `ENABLE_HARDENED_RUNTIME` is currently `NO` for that target in `project.yml`.
 
+## Before the tag
+
+Run these on the release change once it is on `main`, before any tag. The first
+block repeats what the workflow checks, so a mistake shows up here rather than
+after a notarization has run.
+
+```bash
+VERSION=1.0.0   # the release being cut
+grep -n "MARKETING_VERSION: \"$VERSION\"" project.yml
+grep -n "CURRENT_PROJECT_VERSION" project.yml
+grep -n "version \"$VERSION\"" Formula/viberes.rb
+test -s "release-notes/$VERSION.md"
+! grep -q $'\xe2\x80\x94' "release-notes/$VERSION.md"
+tail -n 1 "release-notes/$VERSION.md"   # the Apple line, exactly
+```
+
+Then the tests and the advisory check, then the unsigned build that shows the
+bundle's version and build number:
+
+```bash
+make test
+scripts/check-localisation.sh
+make app
+BUILD_DIR="$(xcodebuild -project VibeRes.xcodeproj -scheme VibeRes -showBuildSettings 2>/dev/null | awk -F= '/ BUILD_DIR =/{print $2}' | tr -d ' ')"
+plutil -extract CFBundleShortVersionString raw "$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
+plutil -extract CFBundleVersion raw "$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
+```
+
+The two values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`.
+
+After `make signed-app` has produced the final ZIP (a remaining step that needs
+the Developer ID certificate and the notary key), check the Sparkle channel
+against that exact ZIP before the appcast is committed. Write the feed to a
+scratch file, not to the repo root:
+
+```bash
+scripts/make-appcast.sh "artifacts/VibeRes-$VERSION.zip" "$(mktemp -d)/appcast.xml"
+```
+
+The new item must carry the ZIP's byte length, `sparkle:version` equal to
+`CURRENT_PROJECT_VERSION`, and an enclosure that points at the GitHub release
+asset `VibeRes-$VERSION.zip`. Only then copy it over `appcast.xml`.
+
 ## Cutting a release
 
 1. Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in `project.yml`.
@@ -261,8 +305,11 @@ pre-built binary, it needs its own Developer ID signature — and
    and Sparkle's update window. Since 0.11.0 the notes
    live there, as in ClipShot and Eject Guard; `CHANGELOG.md` is history up to
    0.10.6 and is never edited by hand.
-4. Commit and push to `main`.
-5. Tag and push:
+4. Run the checks in [Before the tag](#before-the-tag), then merge the release
+   change to `main` through its pull request.
+5. Tag and push. This is the trigger: a pushed `vX.Y.Z` tag starts the Release
+   workflow in step 6, so push the tag only once the change is on `main` and
+   those checks pass.
    ```bash
    git tag vX.Y.Z
    git push --tags
@@ -292,12 +339,20 @@ idempotent — resubmitting the same bundle is fine.
 #    Prints the SHA256 you need for the cask.
 make signed-app
 
-# 2. Tag + GitHub Release
-git tag "v${VERSION}" && git push --tags
+# 2. Stop the Release workflow first. Pushing the tag starts it, and it would
+#    publish the same release a second time. Disable it under Actions and
+#    re-enable it once this fallback is finished.
+
+# 3. Tag + GitHub Release
+git tag "v${VERSION}" && git push origin "v${VERSION}"
 gh release create "v${VERSION}" "artifacts/VibeRes-${VERSION}.zip" \
   --title "VibeRes ${VERSION}" --notes-file "release-notes/${VERSION}.md"
 
-# 3. Sync tap
+# 4. Appcast: the workflow commits this file to main; the fallback must too
+scripts/make-appcast.sh "artifacts/VibeRes-${VERSION}.zip"
+git add appcast.xml && git commit -m "chore: publish appcast for ${VERSION}"
+
+# 5. Sync tap
 git clone https://github.com/m-moravcik/homebrew-viberes /tmp/tap
 cp Formula/viberes.rb /tmp/tap/Formula/viberes.rb
 # (manually update version + sha256 in /tmp/tap/Casks/viberes-app.rb)

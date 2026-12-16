@@ -10,8 +10,8 @@
 class Viberes < Formula
   desc "Command-line companion for VibeRes (macOS resolution switcher)"
   homepage "https://github.com/m-moravcik/VibeRes"
-  url "https://github.com/m-moravcik/VibeRes.git", tag: "v0.14.0", revision: nil
-  version "0.14.0"
+  url "https://github.com/m-moravcik/VibeRes.git", tag: "v1.0.0", revision: nil
+  version "1.0.0"
   license "MIT"
   head "https://github.com/m-moravcik/VibeRes.git", branch: "main"
 

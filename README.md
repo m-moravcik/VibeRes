@@ -31,7 +31,7 @@ brew install --cask m-moravcik/viberes/viberes-app   # GUI menu-bar app
 brew install        m-moravcik/viberes/viberes       # CLI companion
 ```
 
-Upgrade later: `brew upgrade --cask m-moravcik/viberes/viberes-app` and `brew upgrade m-moravcik/viberes/viberes`. The Cask drops the quarantine attribute on install so Gatekeeper doesn't prompt on first launch. Both formula and cask live in [m-moravcik/homebrew-viberes](https://github.com/m-moravcik/homebrew-viberes).
+Upgrade later: `brew upgrade --cask m-moravcik/viberes/viberes-app` and `brew upgrade m-moravcik/viberes/viberes`. A file downloaded from the internet carries macOS's quarantine flag, and Gatekeeper checks the app the first time it opens. Releases are Developer ID signed and notarized by Apple, so that check passes without a warning. Whether the cask clears the flag is set in the tap, not in this repository. Both formula and cask live in [m-moravcik/homebrew-viberes](https://github.com/m-moravcik/homebrew-viberes).
 
 ### Manual
 
@@ -84,6 +84,10 @@ VibeRes deduplicates NTSC drop-frame variants (59.94, 47.95) against their integ
 Variable refresh rate (Adaptive Sync, FreeSync, ProMotion) is supported: a monitor that offers both a variable and a fixed mode at the same rate gets a separate **VRR** chip, and a row click keeps a display that runs VRR on VRR.
 
 **A way back from a black screen.** With **Confirm resolution changes** on, a size or rate you click applies for this session only, and a *Keep this resolution?* row counts down 12 seconds. Click **Keep** to make it stick; do nothing and it goes back on its own, which is what saves you when the new mode leaves the screen unreadable. It is on for a new install; turn it off in the last step of the welcome tour or in Settings → Display. Skipping the tour keeps it on. An existing install keeps its setting. Profiles, shortcuts and auto-apply never ask.
+
+### Simple mode
+
+Simple mode is on for new installs. One click on a size applies it at the highest refresh rate that size offers, so the refresh-rate chips stay out of the way. Turn it off in Settings (⌘,) to pick a rate for each size yourself.
 
 ### Preview on hover
 
@@ -194,6 +198,12 @@ throwaway set, and how the CLI's own tests avoid touching yours.
 
 Exit code is `0` for full success, `1` for an error (including a profile write failure or a profile catalog that cannot be read), and `2` if anything fell back or was skipped. Easy to drop into shell pipelines or git hooks.
 
+A few commands behave as follows:
+
+- `viberes current <display>` with no connected display matching the name prints an error on stderr and exits `1`. Without a name it lists every display.
+- `viberes set` exits `2` with a warning when it used a different mode than the one you typed.
+- `viberes profile save` refuses a 201st profile, with a message that names the 200 limit.
+
 ---
 
 ## Shortcuts.app
@@ -227,10 +237,7 @@ Which changes fit the project and which it resists is in [`VISION.md`](VISION.md
 
 ### Releasing
 
-Cutting a release is `git tag vX.Y.Z && git push --tags`. The
-[Release workflow](.github/workflows/release.yml) builds, signs, notarizes, staples, packages, and publishes
-to GitHub Releases, and syncs the Homebrew formula and cask to the tap repo
-automatically. Full process documented in [`.github/RELEASING.md`](.github/RELEASING.md).
+A release is cut by pushing a `vX.Y.Z` tag, once the checks in [`.github/RELEASING.md`](.github/RELEASING.md#before-the-tag) pass on `main`. The [Release workflow](.github/workflows/release.yml) builds, signs, notarizes, staples, packages and publishes to GitHub Releases, and syncs the Homebrew formula and cask to the tap repo. Pushing a tag publishes, so do not push one to test. Full process in [`.github/RELEASING.md`](.github/RELEASING.md).
 
 ---
 
@@ -263,7 +270,7 @@ The current code targets macOS 26 because it leans on every modern API at once. 
 
 ## Privacy
 
-VibeRes sends no telemetry: no analytics, no crash reporter, no account. The one network request it makes by itself is the update check, which downloads the signed appcast from this repository on GitHub and sends no system profile; turn it off in Settings, Updates (Homebrew installs leave updates to `brew`).
+VibeRes sends no telemetry: no analytics, no crash reporter, no account. The one network request it makes by itself is the update check, which downloads the signed appcast from this repository on GitHub and sends no system profile; turn it off in Settings, Updates (Homebrew installs leave updates to `brew`). Report a problem opens a GitHub issue with the diagnostics filled in; nothing is sent until you submit it yourself.
 
 Diagnostics stay on your Mac until you decide otherwise. Everything is logged locally through `os.Logger` (subsystem `sk.moravcik.VibeRes`, readable in Console.app). **Settings, Debug** can additionally write a log file to `~/Library/Logs/VibeRes/` (off by default, capped at about 1 MB), and **Copy diagnostics** puts a redacted summary on the clipboard to paste into a [bug report](https://github.com/m-moravcik/VibeRes/issues/new?template=bug_report.yml): app and macOS version, Mac model, a few settings, your displays by type, manufacturer code and mode, and the latest log lines. It never contains display names, serial numbers or file paths; display names are not written to the log file either. **Report a problem** opens that bug report in your browser with the same summary already filled in. The summary travels to GitHub in the link, so it also sits in your browser history, but nothing is posted until you submit the issue. When the link would get too long, the oldest log lines are left out first (the report says how many); if even the summary alone does not fit, the form opens empty and the full summary goes on the clipboard.
 
