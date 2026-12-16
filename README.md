@@ -31,11 +31,11 @@ brew install --cask m-moravcik/viberes/viberes-app   # GUI menu-bar app
 brew install        m-moravcik/viberes/viberes       # CLI companion
 ```
 
-Upgrade later: `brew upgrade --cask m-moravcik/viberes/viberes-app` and `brew upgrade m-moravcik/viberes/viberes`. A file downloaded from the internet carries macOS's quarantine flag, and Gatekeeper checks the app the first time it opens. Releases are Developer ID signed and notarized by Apple, so that check passes without a warning. Whether the cask clears the flag is set in the tap, not in this repository. Both formula and cask live in [m-moravcik/homebrew-viberes](https://github.com/m-moravcik/homebrew-viberes).
+Upgrade later: `brew upgrade --cask m-moravcik/viberes/viberes-app` and `brew upgrade m-moravcik/viberes/viberes`. A file downloaded from the internet carries macOS's quarantine flag. Releases are Developer ID signed and notarized by Apple, but the cask does not remove that flag, so macOS may still ask you to confirm the first time you open VibeRes. Both formula and cask live in [m-moravcik/homebrew-viberes](https://github.com/m-moravcik/homebrew-viberes).
 
 ### Manual
 
-If you don't use Homebrew, download `VibeRes-*.zip` from [Releases](https://github.com/m-moravcik/VibeRes/releases) and unzip it into `/Applications`. Releases are Developer ID signed, notarized and stapled, so a normal double-click works — no right-click → **Open** dance.
+If you don't use Homebrew, download `VibeRes-*.zip` from [Releases](https://github.com/m-moravcik/VibeRes/releases) and unzip it into `/Applications`. Releases are Developer ID signed, notarized and stapled, so macOS can check them on first open; that first open may still ask you to confirm it, with no right-click → **Open** step.
 
 ### Build from source
 
@@ -53,17 +53,17 @@ Click the menu-bar icon, a small display with a window in its corner. The popove
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/root-v3-dark.png">
-    <img src="docs/screenshots/root-v3-light.png" width="300" alt="Root popover: the Work, Presentation and Code profile pills, with Work active, above cards for the built-in display and an external monitor">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/root-v4-dark.png">
+    <img src="docs/screenshots/root-v4-light.png" width="300" alt="Root popover: the Work profile pill, active, beside the Save pill; below it one external display, GN246HL at 1920 × 1080 and 60 Hz, marked MAIN">
   </picture>
 </p>
 
-Click a display card to drill in. Each row is one logical size; refresh rates appear as a segmented control on the right. Click anywhere on the row to apply the highest available rate, or click a specific rate. The current size is highlighted in accent colour with a **CURRENT** pill at the top.
+Click a display card to drill in. Each row is one logical size; refresh rates appear as a segmented control on the right, unless Simple mode is on (Settings → Display → Simple mode). Click anywhere on the row to apply the highest available rate, or click a specific rate; with Simple mode on, the row applies the highest rate and the chips are hidden. The current size is highlighted in accent colour with a **CURRENT** pill at the top.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/detail-v3-dark.png">
-    <img src="docs/screenshots/detail-v3-light.png" width="300" alt="Per-display detail: the current 1800 × 1169 at 120 Hz card, the Scaled and Native toggle, size rows with refresh-rate chips, and the hover preview for 1512 × 982 in the corner">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/detail-v4-dark.png">
+    <img src="docs/screenshots/detail-v4-light.png" width="300" alt="Per-display detail for GN246HL: the CURRENT 1920 × 1080 at 60 Hz card, the Scaled and Native toggle set to Native, and size rows with refresh-rate chips for 24, 50 and 60 Hz">
   </picture>
 </p>
 
@@ -81,13 +81,13 @@ Click a display card to drill in. Each row is one logical size; refresh rates ap
 
 VibeRes deduplicates NTSC drop-frame variants (59.94, 47.95) against their integer counterparts (60, 48) automatically.
 
-Variable refresh rate (Adaptive Sync, FreeSync, ProMotion) is supported: a monitor that offers both a variable and a fixed mode at the same rate gets a separate **VRR** chip, and a row click keeps a display that runs VRR on VRR.
+Variable refresh rate (Adaptive Sync, FreeSync, ProMotion) is supported: a monitor that offers both a variable and a fixed mode at the same rate gets a separate **VRR** chip, and a row click keeps a display that runs Variable on Variable: the highest Variable rate wins, even when a fixed rate is higher.
 
 **A way back from a black screen.** With **Confirm resolution changes** on, a size or rate you click applies for this session only, and a *Keep this resolution?* row counts down 12 seconds. Click **Keep** to make it stick; do nothing and it goes back on its own, which is what saves you when the new mode leaves the screen unreadable. It is on for a new install; turn it off in the last step of the welcome tour or in Settings → Display. Skipping the tour keeps it on. An existing install keeps its setting. Profiles, shortcuts and auto-apply never ask.
 
 ### Simple mode
 
-Simple mode is on for new installs. One click on a size applies it at the highest refresh rate that size offers, so the refresh-rate chips stay out of the way. Turn it off in Settings (⌘,) to pick a rate for each size yourself.
+Simple mode is on for new installs. One click on a size applies it at the highest refresh rate that size offers, so the refresh-rate chips stay out of the way. Turn it off in Settings → Display → Simple mode to pick a rate for each size yourself.
 
 ### Preview on hover
 
@@ -113,8 +113,8 @@ For more control, the popover's full save form is a per-display checklist:
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/save-v3-dark.png">
-    <img src="docs/screenshots/save-v3-light.png" width="300" alt="Inline Save profile form: a name field, a checkbox per display, Match any external monitor for the external one, and the main display picker">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/save-v4-dark.png">
+    <img src="docs/screenshots/save-v4-light.png" width="300" alt="Inline Save profile form: a name field, a checkbox for GN246HL with Match any external monitor unchecked, the Main display picker set to Don't change, and Cancel and Save">
   </picture>
 </p>
 
@@ -139,8 +139,8 @@ Give a profile a global shortcut and it applies from any app, without opening Vi
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-shortcuts-v1-dark.png">
-    <img src="docs/screenshots/settings-shortcuts-v1-light.png" width="470" alt="Settings, Shortcuts tab: Revert last change with a Use ⌃⌥⌘R button and a Record Shortcut field, and one shortcut field per profile">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-shortcuts-v2-dark.png">
+    <img src="docs/screenshots/settings-shortcuts-v2-light.png" width="470" alt="Settings, Shortcuts tab: Revert last change with a Use ⌃⌥⌘R button and a Record Shortcut field, and the Work profile row with its shortcut set to ⌃⌥W">
   </picture>
 </p>
 
@@ -237,7 +237,7 @@ Which changes fit the project and which it resists is in [`VISION.md`](VISION.md
 
 ### Releasing
 
-A release is cut by pushing a `vX.Y.Z` tag, once the checks in [`.github/RELEASING.md`](.github/RELEASING.md#before-the-tag) pass on `main`. The [Release workflow](.github/workflows/release.yml) builds, signs, notarizes, staples, packages and publishes to GitHub Releases, and syncs the Homebrew formula and cask to the tap repo. Pushing a tag publishes, so do not push one to test. Full process in [`.github/RELEASING.md`](.github/RELEASING.md).
+Releases are team work after a separate approval. The checks in [`.github/RELEASING.md`](.github/RELEASING.md#before-the-tag) run first on `main`; then one tag push starts the [Release workflow](.github/workflows/release.yml), which builds, signs, notarizes, staples and publishes to GitHub Releases, and then syncs the Homebrew formula and cask. Pushing a tag publishes, so do not push one to test. The checks after the release are in [`.github/RELEASING.md`](.github/RELEASING.md#after-the-release).
 
 ---
 
@@ -270,7 +270,7 @@ The current code targets macOS 26 because it leans on every modern API at once. 
 
 ## Privacy
 
-VibeRes sends no telemetry: no analytics, no crash reporter, no account. The one network request it makes by itself is the update check, which downloads the signed appcast from this repository on GitHub and sends no system profile; turn it off in Settings, Updates (Homebrew installs leave updates to `brew`). Report a problem opens a GitHub issue with the diagnostics filled in; nothing is sent until you submit it yourself.
+VibeRes sends no telemetry: no analytics, no crash reporter, no account. The one network request it makes by itself is the update check, which downloads the signed appcast from this repository on GitHub and sends no system profile; turn it off in Settings, Updates (Homebrew installs leave updates to `brew`).
 
 Diagnostics stay on your Mac until you decide otherwise. Everything is logged locally through `os.Logger` (subsystem `sk.moravcik.VibeRes`, readable in Console.app). **Settings, Debug** can additionally write a log file to `~/Library/Logs/VibeRes/` (off by default, capped at about 1 MB), and **Copy diagnostics** puts a redacted summary on the clipboard to paste into a [bug report](https://github.com/m-moravcik/VibeRes/issues/new?template=bug_report.yml): app and macOS version, Mac model, a few settings, your displays by type, manufacturer code and mode, and the latest log lines. It never contains display names, serial numbers or file paths; display names are not written to the log file either. **Report a problem** opens that bug report in your browser with the same summary already filled in. The summary travels to GitHub in the link, so it also sits in your browser history, but nothing is posted until you submit the issue. When the link would get too long, the oldest log lines are left out first (the report says how many); if even the summary alone does not fit, the form opens empty and the full summary goes on the clipboard.
 

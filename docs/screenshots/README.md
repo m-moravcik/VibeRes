@@ -9,10 +9,10 @@ in the old terms.
 |---|---|
 | `icon.png` | App icon at 512 px, as macOS draws it; the README header |
 | `hero-{light,dark}.png` | The popover open under its menu bar icon; no longer embedded, the README hero is the animation below |
-| `root-v3-{light,dark}.png` | Root popover: profile pills and display cards |
-| `detail-v3-{light,dark}.png` | Per-display detail: current-mode card, Scaled/Native toggle, size rows, hover preview |
-| `save-v3-{light,dark}.png` | Inline "Save profile" form with per-display checkboxes |
-| `settings-shortcuts-v1-{light,dark}.png` | Settings → Shortcuts: Revert and one shortcut field per profile, one of them set |
+| `root-v4-{light,dark}.png` | Root popover: the Work profile pill and one external display card |
+| `detail-v4-{light,dark}.png` | Per-display detail: CURRENT mode card, Scaled/Native toggle set to Native, size rows with refresh-rate chips |
+| `save-v4-{light,dark}.png` | Inline "Save profile" form with a per-display checkbox and Match any external monitor |
+| `settings-shortcuts-v2-{light,dark}.png` | Settings → Shortcuts: Revert with its Use ⌃⌥⌘R button and the Work profile's shortcut set to ⌃⌥W |
 
 ## Retaking them
 
@@ -44,13 +44,15 @@ panel a click on it opens, and `recorder-{light,dark}.png`, the shortcut
 field's listening border at the Settings and Edit form sizes, to check that
 it sits on the button's own rounded edge.
 
-- The displays are the ones connected to the Mac that renders. Their names and
-  modes are hardware, not personal data, but plug in the same pair (a Retina
-  built-in and one external) or the pictures stop matching the text.
+- The displays are the ones connected to the Mac that renders: in the v4 and v2
+  set, one external monitor (GN246HL, 1920 × 1080 at 60 Hz) marked as main. Their
+  names and modes are hardware, not personal data, but the pictures stop
+  matching the README text when the displays change.
 - The profiles are invented and live in a throwaway directory, so your own
   catalog never shows up.
-- Copy the files you need over the ones here, or bump the suffix (`-v4`) and
-  update the `<img>` tags in the root README so the two cannot drift apart.
+- Keep the old suffix files when a refresh is made, and bump the suffix (`-v5`
+  next) and update the `<img>` tags in the root README so the two cannot drift
+  apart. The v3 and v1 files are kept until nothing links to them.
 
 ## The README loops
 
