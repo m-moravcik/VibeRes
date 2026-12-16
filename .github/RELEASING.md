@@ -9,7 +9,7 @@ for when that workflow cannot run, and it must not run alongside it.
 Releases are **signed with a Developer ID certificate and notarized by Apple**.
 Without that, macOS quarantines the downloaded ZIP and users get "VibeRes is
 damaged and can't be opened" — the Gatekeeper error that actually means
-"unsigned". See [Signing and notarization](#signing-and-notarization-one-time-setup)
+"unsigned". See [Signing and notarization](#signing-and-notarization-team-setup-after-release-approval)
 below for the one-time setup.
 
 ## Prerequisites (team setup, after release approval)
@@ -33,6 +33,8 @@ sync step is skipped (with `continue-on-error: true`). You'd then run the
 sync manually.
 
 ## Signing and notarization (team setup, after release approval)
+
+Team work after a separate release approval. A person who uses VibeRes does none of these steps.
 
 Two independent things, both required:
 
@@ -241,36 +243,46 @@ pre-built binary, it needs its own Developer ID signature — and
 
 ## Before the tag
 
-Run these on the release change once it is on `main`, before any tag. They only check: nothing here signs, notarizes, publishes or changes the tap. Stop at the first failure.
+Run these on the release change once it is on `main`, before any tag. They only check: nothing here signs, notarizes, publishes or changes the tap. Run the block as a script, not pasted into an interactive shell, and stop at the first failure.
 
 ```bash
+#!/usr/bin/env bash
+set -euo pipefail
 VERSION=1.0.0   # the release being cut
-test "$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' project.yml)" = "$VERSION"
-grep -q "version \"$VERSION\"" Formula/viberes.rb
-grep -q "tag: \"v$VERSION\"" Formula/viberes.rb
-test -s "release-notes/$VERSION.md"
-! grep -q $'\xe2\x80\x94' "release-notes/$VERSION.md"
-tail -n 1 "release-notes/$VERSION.md"   # must be the Apple line, exactly as release.yml checks it
+fail() { echo "error: $*" >&2; exit 1; }
+
+[ "$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' project.yml)" = "$VERSION" ] || fail "MARKETING_VERSION in project.yml is not $VERSION"
+grep -q "version \"$VERSION\"" Formula/viberes.rb || fail "Formula/viberes.rb version is not $VERSION"
+grep -q "tag: \"v$VERSION\"" Formula/viberes.rb || fail "Formula/viberes.rb tag is not v$VERSION"
+[ -s "release-notes/$VERSION.md" ] || fail "no release notes at release-notes/$VERSION.md"
+if grep -q $'\xe2\x80\x94' "release-notes/$VERSION.md"; then fail "the release notes hold an em dash"; fi
+APPLE_LINE='Signed with an Apple Developer ID and notarized by Apple. Requires macOS 26 or later.'
+[ "$(grep -v '^[[:space:]]*$' "release-notes/$VERSION.md" | tail -n 1 | sed 's/[[:space:]]*$//')" = "$APPLE_LINE" ] \
+  || fail "the last line of the release notes is not the Apple line release.yml expects"
+
 PREV_TAG="$(git tag --sort=-v:refname | head -1)"
-test "$(git show "$PREV_TAG:project.yml" | awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}')" -lt "$(awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}' project.yml)"
-python3 scripts/check-dependency-advisories.py
+[ -n "$PREV_TAG" ] || fail "no previous tag to compare the build number with"
+PREV_BUILD="$(git show "$PREV_TAG:project.yml" | awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}')"
+BUILD="$(awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}' project.yml)"
+[ "$PREV_BUILD" -lt "$BUILD" ] || fail "CURRENT_PROJECT_VERSION $BUILD does not increase on $PREV_TAG ($PREV_BUILD)"
+
+python3 scripts/check-dependency-advisories.py || fail "the dependency advisory check failed or could not evaluate an advisory"
+
+python3 -m unittest discover -s scripts/tests || fail "the scripts' unit tests failed"
+make test || fail "make test failed"
+scripts/check-localisation.sh || fail "the localisation check failed"
+make app || fail "make app failed"
+BUILD_DIR="$(xcodebuild -project VibeRes.xcodeproj -scheme VibeRes -showBuildSettings 2>/dev/null | awk -F= '/ BUILD_DIR =/{print $2}' | tr -d ' ')"
+APP_PLIST="$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
+[ "$(plutil -extract CFBundleShortVersionString raw "$APP_PLIST")" = "$VERSION" ] || fail "the Release bundle's CFBundleShortVersionString is not $VERSION"
+[ "$(plutil -extract CFBundleVersion raw "$APP_PLIST")" = "$BUILD" ] || fail "the Release bundle's CFBundleVersion is not $BUILD"
+echo "before the tag: all checks passed for $VERSION ($BUILD)"
 ```
 
 The advisory check reads the pinned Sparkle version from `project.yml` and asks GitHub for its advisories; set `GITHUB_TOKEN` for a higher rate limit. It exits non-zero on any hit, on any advisory it cannot evaluate, and on a feed it cannot read. A non-zero exit stops the release. It is not a warning to skip.
 
-Then the tests, the localisation check and the unsigned build that shows the bundle's version and build number:
+The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Nothing before this point is published. The tag is pushed only after the team approves the release (see below).
 
-```bash
-python3 -m unittest discover -s scripts/tests
-make test
-scripts/check-localisation.sh
-make app
-BUILD_DIR="$(xcodebuild -project VibeRes.xcodeproj -scheme VibeRes -showBuildSettings 2>/dev/null | awk -F= '/ BUILD_DIR =/{print $2}' | tr -d ' ')"
-plutil -extract CFBundleShortVersionString raw "$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
-plutil -extract CFBundleVersion raw "$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
-```
-
-The two values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Nothing before this point is published. The tag is pushed only after the team approves the release (see below).
 
 ## Preparing the release change
 
@@ -296,7 +308,11 @@ The two values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Not
    and Sparkle's update window. Since 0.11.0 the notes
    live there, as in ClipShot and Eject Guard; `CHANGELOG.md` is history up to
    0.10.6 and is never edited by hand.
+
+
 ## Cutting a release (team, after approval)
+
+Run these only after the team approves the release. They publish.
 
 4. Merge the release change to `main` through its pull request, and run the checks in [Before the tag](#before-the-tag) on that commit.
 5. Push one tag, and nothing else: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag push starts the Release workflow, so do not push other tags, and do not run the manual fallback while the workflow is active.
@@ -307,35 +323,36 @@ If something fails midway, fix the cause and re-run via Actions → **Release** 
 
 ## After the release
 
-These checks run against the published ZIP, not the local build. The team runs them after the Release workflow finishes. A failure stops the release.
+These checks run against the published ZIP, not the local build. The team runs them after the Release workflow finishes, in this order. A failure stops the release; do not change the tap until steps 1 to 4 pass.
 
-1. Download the published asset: `gh release download "vX.Y.Z" --pattern "VibeRes-X.Y.Z.zip" --dir "$(mktemp -d)"`.
-2. Compare its SHA-256 with the digest the workflow logged when it packaged the ZIP, and with the value in the cask. Different values stop the release.
-3. Check the channel signature: the newest appcast item must carry the downloaded file's byte length and a `sparkle:edSignature` that verifies against the public key `SUPublicEDKey` in `project.yml`, the key installed clients trust. The workflow already runs this check with its signing key (the "Prove the pairing" step in `release.yml`). A local check must not put the private seed on a laptop, so if the Sparkle tool verifies only with the seed, rely on that logged step and stop if it is missing.
-4. Check the feed on `main`: the public appcast at the `SUFeedURL` in `project.yml` must list version 1.0.0 with `sparkle:version` equal to `CURRENT_PROJECT_VERSION`, the same length and signature, and the release asset URL.
-5. Check the tap: `version` and `tag` in the tap formula, and the version and SHA-256 in the cask, match the release. This repository's reference formula must agree on version and tag.
+1. Download the published asset into a new folder: `gh release download "vX.Y.Z" --pattern "VibeRes-X.Y.Z.zip" --dir "$(mktemp -d)"`. Compare its SHA-256 with the digest the workflow logged when it packaged the ZIP. A different value stops the release.
+2. Verify the channel signature with the public key only: the enclosure's `sparkle:edSignature` must verify the downloaded bytes under `SUPublicEDKey` in `project.yml`, the key installed clients trust, and the `length` must equal the byte length. Use an Ed25519 verifier that takes a raw public key, such as python3's `cryptography` package. Do not put the private seed on a laptop; `sign_update --verify` needs the seed, so it is not the check here. The workflow's "Prove the pairing" step checks the same thing with its own key; if that step is missing from the log, stop.
+3. Check the feed on `main`: the public appcast at the `SUFeedURL` in `project.yml` must list version X.Y.Z, with `sparkle:version` equal to `CURRENT_PROJECT_VERSION`, the same length and signature as step 2, and the release asset URL. The workflow commits it; in the manual fallback you commit it.
+4. Check the public files: fetch the feed from `SUFeedURL` again, download the asset from the URL it names, and compare that SHA-256 with step 1.
+5. Check the tap last: `version` and `tag` in the tap formula, and the version and SHA-256 in the cask, must match the release. If the workflow already synced them, this confirms them; if not, update them only now. This repository's reference formula must agree on version and tag.
 
 The release is complete only when all five pass.
 
 ## Local rehearsal (safe, publishes nothing)
 
-Use this to check these steps before a real release. It makes no tag, push, release, tap change or keychain entry, and it uses no Developer ID certificate and no notary key.
+Use this to check the distribution steps before a real release. It makes no tag, push, release, tap change or keychain entry, and it uses no Developer ID certificate and no notary key.
 
-1. Make an ad-hoc Release app with `make app`, and zip it with `ditto -c -k --keepParent` into a new folder inside your temporary folder, not in the repository.
-2. Create a scratch Ed25519 key in that folder, outside the keychain. Use a file option of the Sparkle tools if they have one. If they can write only to the keychain, stop and report this step as not run.
-3. Make a scratch appcast: `SPARKLE_EDDSA_PRIVATE_KEY_PATH=<scratch key file> scripts/make-appcast.sh <zip> <scratch folder>/appcast.xml`.
-4. Run the five checks in [After the release](#after-the-release) against the scratch ZIP and appcast, using the scratch public key in place of `SUPublicEDKey`.
-5. Change one byte in a copy of the ZIP, and confirm the same check refuses that copy.
-6. Move the scratch folder, including the key, to the Trash. Do not delete it directly.
+1. Build the ad-hoc Release app with `make app`, and zip it with `ditto -c -k --keepParent` into a new folder in your temporary folder, not in the repository.
+2. Run `DERIVED_DATA=<the Xcode derived data folder of this build> scripts/rehearse-distribution.sh <zip> <new scratch folder>`. The script writes a scratch Ed25519 key into the scratch folder, builds a scratch appcast with `scripts/make-appcast.sh`, and runs six checks: the archive holds the app, the appcast's length matches, the enclosure signature and the signed feed verify under the scratch key, and a changed copy of the ZIP is refused. It stops at the first failure with a non-zero exit.
+3. The rehearsal does not check the published asset, the feed on `main`, the tap, or the public key `SUPublicEDKey`; those are the [After the release](#after-the-release) checks.
+4. Move the scratch folder, including the key, to the Trash. Do not delete it directly.
 
 ## Manual fallback (only when the workflow cannot run)
 
 Use this only when the Release workflow is unavailable, and only with the team's approval. Pushing the tag starts the workflow, so the two must never run together.
 
-1. Record the Release workflow's state in Actions (enabled or disabled) and whether a run is active. If a run is active, stop and wait for it; do not start the fallback beside it.
-2. Disable the workflow for the fallback, and restore the recorded state when the fallback ends.
-3. Build, sign, notarize, staple and package the ZIP with `make signed-app`. The ZIP lands in `artifacts/`.
+1. Record the Release workflow's state and whether a run is active: `gh api repos/m-moravcik/VibeRes/actions/workflows/release.yml --jq .state` and `gh run list --workflow release.yml --limit 5`. If a run is active, stop and wait for it; do not start the fallback beside it.
+2. If the state is `active`, disable the workflow for the fallback with `gh workflow disable release.yml`, and restore it at the end with `gh workflow enable release.yml`. If it was already disabled, leave it disabled.
+3. Build, sign, notarize, staple and package the ZIP with `make signed-app`. The ZIP lands in `artifacts/`, and the script prints its SHA-256.
 4. Push only the one tag: `git tag "v$VERSION" && git push origin "v$VERSION"`.
 5. Create the GitHub Release: `gh release create "v$VERSION" "artifacts/VibeRes-$VERSION.zip" --title "VibeRes $VERSION" --notes-file "release-notes/$VERSION.md"`.
-6. Sign the appcast from the published asset and commit it to `main`, as the workflow does: `scripts/make-appcast.sh "artifacts/VibeRes-$VERSION.zip"`, then commit `appcast.xml`.
-7. Run [After the release](#after-the-release) before any tap change, then update the tap's formula and cask to the checked values.
+6. Download the published asset back with `gh release download "v$VERSION" --pattern "VibeRes-$VERSION.zip" --dir "$DL"` and compare its SHA-256 with step 3's digest. Different values stop the fallback.
+7. Sign the appcast from the downloaded asset, not the local file: `scripts/make-appcast.sh "$DL/VibeRes-$VERSION.zip"`. Then run [After the release](#after-the-release) steps 2 and 3 on that appcast, before committing it.
+8. Commit `appcast.xml` to `main`, as the workflow does.
+9. Run [After the release](#after-the-release) steps 4 and 5. Update the tap's formula and cask only after they pass.
+10. Restore the workflow's recorded state from step 2 if you disabled it.

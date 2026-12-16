@@ -58,7 +58,7 @@ Click the menu-bar icon, a small display with a window in its corner. The popove
   </picture>
 </p>
 
-Click a display card to drill in. Each row is one logical size; refresh rates appear as a segmented control on the right, unless Simple mode is on (Settings → Display → Simple mode). Click anywhere on the row to apply the highest available rate, or click a specific rate; with Simple mode on, the row applies the highest rate and the chips are hidden. The current size is highlighted in accent colour with a **CURRENT** pill at the top.
+Click a display card to drill in. Each row is one logical size; refresh rates appear as a segmented control on the right, unless Simple mode is on (Settings → Display → Simple mode). Click anywhere on the row to apply it at the rate the variable-refresh rule below picks, or click a specific rate. With Simple mode on the chips are hidden, so a row click is the only choice. The current size is highlighted in accent colour with a **CURRENT** pill at the top.
 
 <p align="center">
   <picture>
@@ -81,13 +81,13 @@ Click a display card to drill in. Each row is one logical size; refresh rates ap
 
 VibeRes deduplicates NTSC drop-frame variants (59.94, 47.95) against their integer counterparts (60, 48) automatically.
 
-Variable refresh rate (Adaptive Sync, FreeSync, ProMotion) is supported: a monitor that offers both a variable and a fixed mode at the same rate gets a separate **VRR** chip, and a row click keeps a display that runs Variable on Variable: the highest Variable rate wins, even when a fixed rate is higher.
+Variable refresh rate (Adaptive Sync, FreeSync, ProMotion) is supported: a monitor that offers both a variable and a fixed mode at the same rate gets a separate **VRR** chip, and a row click keeps a display that runs Variable on Variable: the highest Variable rate wins, even when a fixed rate is higher. Otherwise the highest rate wins, and a tie between a fixed and a variable rate goes to the fixed one.
 
 **A way back from a black screen.** With **Confirm resolution changes** on, a size or rate you click applies for this session only, and a *Keep this resolution?* row counts down 12 seconds. Click **Keep** to make it stick; do nothing and it goes back on its own, which is what saves you when the new mode leaves the screen unreadable. It is on for a new install; turn it off in the last step of the welcome tour or in Settings → Display. Skipping the tour keeps it on. An existing install keeps its setting. Profiles, shortcuts and auto-apply never ask.
 
 ### Simple mode
 
-Simple mode is on for new installs. One click on a size applies it at the highest refresh rate that size offers, so the refresh-rate chips stay out of the way. Turn it off in Settings → Display → Simple mode to pick a rate for each size yourself.
+Simple mode is on for new installs. One click on a size applies it at the rate the variable-refresh rule above picks, so the refresh-rate chips stay out of the way. Turn it off in Settings → Display → Simple mode to pick a rate for each size yourself.
 
 ### Preview on hover
 
