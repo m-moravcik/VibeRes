@@ -49,3 +49,25 @@ enum UpdateReadiness {
         }
     }
 }
+
+/// What a Sparkle abort means, judged from the `NSError` alone.
+///
+/// Sparkle reports "you are up to date" through `didAbortWithError` as
+/// `SUNoUpdateError`, and that is the normal outcome of most checks. Matching
+/// the bare code is wrong: other domains reuse 1001 for real failures, so the
+/// domain has to match too. Plain strings rather than
+/// Sparkle's constants because this file also compiles without Sparkle.
+enum UpdateAbort {
+    enum Kind: Equatable, Sendable {
+        case noUpdateAvailable
+        case failure
+    }
+
+    static let sparkleDomain = "SUSparkleErrorDomain"
+    /// SUNoUpdateError in Sparkle's SUErrors.h.
+    static let noUpdateCode = 1001
+
+    static func classify(domain: String, code: Int) -> Kind {
+        domain == sparkleDomain && code == noUpdateCode ? .noUpdateAvailable : .failure
+    }
+}

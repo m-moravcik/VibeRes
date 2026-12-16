@@ -39,6 +39,8 @@
 	<string>Copyright © 2026 Michal Moravčík. MIT License.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>VibeRes shows a live thumbnail of your desktop when you hover a resolution, so you can see how it will look before applying it. Nothing is recorded, stored or sent anywhere.</string>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUAutomaticallyUpdate</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>

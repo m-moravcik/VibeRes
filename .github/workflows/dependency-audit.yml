@@ -18,6 +18,7 @@ on:
     paths:
       - "project.yml"
       - "scripts/check-dependency-advisories.py"
+      - "scripts/tests/**"
       - ".github/workflows/dependency-audit.yml"
 
 permissions:
@@ -36,6 +37,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Test the advisory checker
+        run: python3 -m unittest discover -s scripts/tests
 
       - name: Check pinned dependencies against GitHub advisories
         env:
