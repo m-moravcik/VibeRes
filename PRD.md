@@ -512,10 +512,13 @@ Hard-won, and easy to rediscover the expensive way.
 
 ## 7. Older macOS
 
-The minimum is macOS 15 Sequoia. There the app works around two things the
+The minimum is macOS 15 Sequoia. There the app works around what the
 system does with its popover: it leaves an open one in the bottom left corner
 after a display change (`DisplayStore.popoverOrigin`), and it keeps the height
-of the first layout (`DisplayDetailView`). Going lower:
+of the first layout (`DisplayDetailView`). A third is in its navigation: a
+`NavigationStack` there leaves the popover 38 points taller than a display
+opened through accessibility, so `MenuContent` swaps the two pages without one.
+Going lower:
 
 - **macOS 14 Sonoma** - builds with only the deployment target in `project.yml`
   lowered; never run there.
