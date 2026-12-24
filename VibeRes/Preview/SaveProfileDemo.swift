@@ -188,7 +188,7 @@ enum SaveProfileDemo {
     /// Follows the turns of the main run loop after a click that opens or
     /// closes the form, until the click's animation is sure to run. SwiftUI
     /// starts it a turn or two after it has handled the click, which was
-    /// measured to take 8 to 29 ms. Whatever holds the loop up before that, a
+    /// measured to take 8 to 32 ms. Whatever holds the loop up before that, a
     /// capture too, makes the animation start that much later than in the
     /// other takes, and the clip, made of all of them, jumps back. Once the
     /// animation runs, a hold-up no longer shifts it.
@@ -371,7 +371,7 @@ enum SaveProfileDemo {
         let samplesDir: URL
         var start: TimeInterval = 0
         var now: Double { ProcessInfo.processInfo.systemUptime - start }
-        /// When the scripted clicks and keys are due.
+        /// When the scripted clicks and keys still to be sent are due.
         private var events: [Double] = []
         /// Set when this take falls behind the script: from then on its
         /// samples do not count. No event is sent any more either, because
@@ -554,8 +554,11 @@ enum SaveProfileDemo {
                     let atTarget = pending.contains { $0.time <= t }
                     let due = Double(nextFrame) / SaveProfileDemo.fps
                     guard t >= due || atTarget else { return }
-                    // A target is captured even if it holds up the next event.
-                    if !atTarget, self.events.contains(where: { $0 > t && $0 - t < self.eventGuard(at: t) }) { return }
+                    // A target is captured even if it holds up the next event,
+                    // but not ahead of one that is due already: when the loop
+                    // wakes late, this timer can fire before the event's, and
+                    // the capture would cost the take.
+                    if self.events.contains(where: { $0 <= t || !atTarget && $0 - t < self.eventGuard(at: t) }) { return }
                     if !atTarget, pending.contains(where: { $0.time > t && $0.time - t < $0.reach }) { return }
                     pending.removeAll { $0.time <= t }
                     let url = self.capture(to: self.samplesDir.appendingPathComponent(String(format: "sample_%04d.png", samples.count)))
@@ -598,6 +601,7 @@ enum SaveProfileDemo {
         private func schedule(at time: Double, _ action: @escaping @MainActor (Take) -> Void) {
             events.append(time)
             timer(at: time) {
+                $0.events.removeAll { $0 == time }
                 guard $0.now - time <= 0.010 else {
                     $0.cutAt = time
                     return
