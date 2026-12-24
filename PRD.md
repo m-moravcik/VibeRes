@@ -39,7 +39,7 @@ safer, or to let it happen without the popover at all.
 
 [EasyRes](http://easyres.softwar.io/) (Chris Miles, bundle id
 `info.chrismiles.easyres`) was the only free menu-bar switcher with **preview**
-of what a resolution change would do. Last release 1.1.4, around 2017; gone from
+of what a resolution change would do. Last release 1.1.4, April 2022; gone from
 the Mac App Store; no Apple silicon, no macOS 14+. The alternatives each miss
 something:
 
