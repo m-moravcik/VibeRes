@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EasyRes alternative for Mac: VibeRes, free and open source</title>
+  <meta name="description" content="EasyRes is gone from the Mac App Store. VibeRes is a free, open-source menu bar resolution switcher with size previews and profiles, for macOS 26 Tahoe.">
+  <link rel="canonical" href="https://viberes.app/easyres-alternative/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eceaf6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0d22" media="(prefers-color-scheme: dark)">
+  <!-- Appearance: apply the saved Light / Dark / System choice before first
+       paint. The page works without it (it then follows the system). -->
+  <script>
+    (function () {
+      var choice = null;
+      try { choice = localStorage.getItem("viberes-appearance"); } catch (e) {}
+      if (choice !== "light" && choice !== "dark") choice = "system";
+      var dark = choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      document.documentElement.setAttribute("data-appearance", choice);
+    })();
+  </script>
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="VibeRes">
+  <meta property="og:title" content="EasyRes alternative for Mac: VibeRes, free and open source">
+  <meta property="og:description" content="EasyRes is gone from the Mac App Store. VibeRes is a free, open-source menu bar resolution switcher with size previews and profiles, for macOS 26 Tahoe.">
+  <meta property="og:url" content="https://viberes.app/easyres-alternative/">
+  <meta property="og:image" content="https://viberes.app/assets/og-viberes.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The VibeRes app icon and name, the headline Change resolution from the menu bar, and the VibeRes menu with the Work, Presentation and Code profiles above a Built-in Retina Display and an external monitor.">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="../assets/icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../styles.css?v=8ecde74d">
+  <script src="../site.js?v=8ecde74d" defer></script>
+</head>
+<body class="text-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="menubar">
+    <nav class="menubar-inner" aria-label="Main">
+      <a class="menubar-app" href="../">
+        <img src="../assets/icons/icon-256.webp" width="20" height="20" alt="">
+        <span>VibeRes</span>
+      </a>
+      <ul class="menubar-menus">
+        <li class="hide-sm"><a href="../#menu">Features</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/m-moravcik/VibeRes">GitHub</a></li>
+      </ul>
+      <div class="menubar-status">
+        <div class="appearance" data-appearance-control hidden>
+          <button type="button" class="status-glyph" id="appearance-button" aria-haspopup="menu" aria-expanded="false" aria-controls="appearance-menu" aria-label="Appearance">
+            <svg class="ap-icon ap-system" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
+            <svg class="ap-icon ap-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></g></svg>
+            <svg class="ap-icon ap-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z" fill="currentColor"/></svg>
+          </button>
+          <ul class="mac-menu" id="appearance-menu" role="menu" aria-label="Appearance" hidden>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="light" tabindex="-1">Light</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="dark" tabindex="-1">Dark</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="system" tabindex="-1">System</button></li>
+          </ul>
+        </div>
+        <span class="menubar-clock" aria-hidden="true" data-clock></span>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <img class="hero-icon" src="../assets/icons/icon-512.webp" width="88" height="88" alt="VibeRes app icon">
+        <h1 id="page-title">An EasyRes alternative for Mac</h1>
+        <p class="lede">EasyRes is no longer in the Mac App Store. VibeRes is a free, open-source menu bar resolution switcher that does the same core job: pick a size for any connected display and see a preview first.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#install">Install VibeRes</a>
+        <p class="fine">VibeRes requires macOS 26 Tahoe or later.</p>
+      </div>
+    </section>
+
+    <section class="section section-tint" aria-labelledby="gone-title">
+      <div class="wrap article">
+        <h2 id="gone-title">What happened to EasyRes</h2>
+        <p>EasyRes by Chris Miles was a menu bar app for changing screen resolution, free in its last App Store listing. Its last version was 1.1.4, released on 27 April 2022, and it ran on OS X 10.9 or later.</p>
+        <p>On 24 December 2026 its App Store page answered “not found” in each of the 30 country stores we checked, and Apple’s lookup service returned no app for it. We found no statement saying why it was removed.</p>
+        <p class="sources">Sources: <a href="https://web.archive.org/web/20230902024736/https://apps.apple.com/us/app/easyres/id688211836?mt=12">Apple’s EasyRes page, archived September 2023</a> and <a href="https://itunes.apple.com/lookup?id=688211836&amp;country=us">Apple’s lookup for the app today</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="same-title">
+      <div class="wrap article">
+        <h2 id="same-title">What works the same way</h2>
+        <p>EasyRes listed resolutions for every connected screen in the menu bar and previewed a size when you moved the pointer over it (<a href="https://web.archive.org/web/20160528200702/https://itunes.apple.com/us/app/easyres/id688211836?mt=12">its 2016 App Store description</a>). VibeRes does this too:</p>
+        <ul>
+          <li>Click the menu bar icon and every connected display is there with its current mode.</li>
+          <li>Move over a size to preview it. VibeRes draws the old and new size to scale. With Live preview turned on, it fills the new size with a still picture of your screen, which needs the Screen Recording permission.</li>
+          <li>Sizes are split into Scaled (HiDPI) and Native. With Simple mode off, each size shows its refresh rates.</li>
+          <li>VibeRes can start when you log in.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-tint" aria-labelledby="adds-title">
+      <div class="wrap article">
+        <h2 id="adds-title">What VibeRes adds</h2>
+        <dl class="facts">
+          <div>
+            <dt>Profiles</dt>
+            <dd>Save your displays’ settings under a name and switch all of them with one click, ⌘1 to ⌘9 in the menu, or a global shortcut you set.</dd>
+          </div>
+          <div>
+            <dt>Applied when you plug in</dt>
+            <dd>When a monitor connects or disconnects, the profile that exactly matches your displays applies itself. You can turn this off.</dd>
+          </div>
+          <div>
+            <dt>Revert</dt>
+            <dd>Revert undoes the last change. With Confirm resolution changes on, a size you pick goes back after 12 seconds unless you keep it.</dd>
+          </div>
+          <div>
+            <dt>A command line tool</dt>
+            <dd>The <code>viberes</code> command lists displays, sets resolutions and applies profiles from scripts. Homebrew installs it separately from the app.</dd>
+          </div>
+          <div>
+            <dt>Shortcuts</dt>
+            <dd>Apply Profile, Set Display Resolution and Get Current Resolution work in Shortcuts, Spotlight and Siri.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="not-title">
+      <div class="wrap article">
+        <h2 id="not-title">What VibeRes does not do</h2>
+        <ul>
+          <li>It does not run on anything older than macOS 26 Tahoe. EasyRes ran on much older systems.</li>
+          <li>It has no Notification Center widget.</li>
+          <li>You cannot add your own labels to resolutions or hide the ones you choose. Smaller sizes are folded away automatically.</li>
+          <li>It does not animate your windows in the preview the way EasyRes did.</li>
+          <li>It cannot add resolutions that macOS does not offer. EasyRes could not either.</li>
+          <li>It does not control brightness, rotation or colour profiles, and it does not create virtual displays.</li>
+          <li>It is not in the Mac App Store. It is Developer ID signed and notarized by Apple, and comes from GitHub or Homebrew.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section install-section section-tint" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <h2 id="install-title" class="center">Install VibeRes</h2>
+        <div class="window terminal install-terminal">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><b>Terminal</b></div>
+          <div class="install-body">
+            <p class="install-label" id="label-app">The menu bar app</p>
+            <div class="copy-cmd copy-cmd-dark">
+              <code id="brew-app"><span class="prompt" aria-hidden="true">$ </span>brew install --cask <span class="nowrap">m-moravcik/viberes/viberes-app</span></code>
+              <button type="button" class="copy-btn" data-copy="brew-app" aria-describedby="label-app">Copy</button>
+            </div>
+            <p class="install-label" id="label-cli">The command-line companion</p>
+            <div class="copy-cmd copy-cmd-dark">
+              <code id="brew-cli"><span class="prompt" aria-hidden="true">$ </span>brew install <span class="nowrap">m-moravcik/viberes/viberes</span></code>
+              <button type="button" class="copy-btn" data-copy="brew-cli" aria-describedby="label-cli">Copy</button>
+            </div>
+          </div>
+        </div>
+        <div class="download-alt">
+          <p>No Homebrew? Download <code>VibeRes-*.zip</code> from GitHub Releases and unzip it into <code>/Applications</code>.</p>
+          <a class="btn btn-primary" href="https://github.com/m-moravcik/VibeRes/releases/latest">Download</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="credits">Built by <a href="https://github.com/m-moravcik">Michal Moravčík</a>. Released under the <a href="https://github.com/m-moravcik/VibeRes/blob/main/LICENSE">MIT License</a>. <a href="../">VibeRes home</a></p>
+      <p class="trademarks">VibeRes is an independent app. It is not affiliated with Apple or with the developer of EasyRes.</p>
+    </div>
+  </footer>
+</body>
+</html>

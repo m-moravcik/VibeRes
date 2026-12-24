@@ -444,6 +444,16 @@ h1 {
 }
 .download-alt p { margin: 0; color: var(--muted); flex: 1 1 26em; }
 
+/* ---------- Text pages (/easyres-alternative/) ---------- */
+.text-page .section { padding: clamp(48px, 6vw, 80px) 0; }
+.text-page .credits { margin-top: 0; }
+.article { max-width: 760px; }
+.article p, .article li { color: var(--muted); }
+.article li { margin-bottom: .5em; }
+.article ul { padding-left: 1.2em; margin: 0; }
+.article .facts { margin-top: 28px; }
+.article .sources { font-size: .92rem; margin: 0; }
+
 /* ---------- Footer Dock ----------
    Each app is one list item: its link (icon, with the name as a tooltip) and
    its description. Wider screens show the links as a Dock, a shelf as wide as
