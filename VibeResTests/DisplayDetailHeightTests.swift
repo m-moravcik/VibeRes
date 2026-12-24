@@ -11,11 +11,15 @@ import Testing
 @MainActor
 struct DisplayDetailHeightTests {
     @Test("The first layout is already as tall as the content")
-    func firstLayoutMatchesSettled() {
+    func firstLayoutMatchesSettled() throws {
         let store = DisplayStore.forTesting()
-        store.showForDemo([DisplayInfo(id: 101, name: "Display", isMain: true,
-                                       modes: [], currentMode: nil, groups: [])])
-        let hosting = NSHostingView(rootView: DisplayDetailView(displayID: 101)
+        // This machine's own modes, cut to a list shorter than the cap: rows
+        // are what the first layout has to measure.
+        let real = try #require(store.displays.first)
+        store.showForDemo([DisplayInfo(id: real.id, name: real.name, isMain: true,
+                                       modes: real.modes, currentMode: real.currentMode,
+                                       groups: Array(real.groups.prefix(5)))])
+        let hosting = NSHostingView(rootView: DisplayDetailView(displayID: real.id)
             .environment(store)
             .environment(Preferences())
             .frame(width: Design.Layout.popoverWidth)
@@ -36,6 +40,6 @@ struct DisplayDetailHeightTests {
             hosting.layoutSubtreeIfNeeded()
         }
 
-        #expect(first == hosting.fittingSize.height)
+        #expect(first == hosting.fittingSize.height, "first \(first), settled \(hosting.fittingSize.height)")
     }
 }
