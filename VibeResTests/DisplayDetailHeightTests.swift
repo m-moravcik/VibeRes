@@ -41,6 +41,9 @@ struct DisplayDetailHeightTests {
             hosting.layoutSubtreeIfNeeded()
         }
 
-        #expect(first == hosting.fittingSize.height, "first \(first), settled \(hosting.fittingSize.height)")
+        // Within a point: with screens of different scale attached, the measure
+        // without a window and the one in it round to different pixel grids.
+        let settled = hosting.fittingSize.height
+        #expect(abs(first - settled) <= 1, "first \(first), settled \(settled)")
     }
 }
