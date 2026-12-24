@@ -62,7 +62,7 @@ profile clicked in the popover. They come from
 
 ```sh
 scripts/profile-demo.sh                          # into build/profile-demo/en
-scripts/profile-demo.sh build/profile-demo/sk sk # Slovak, for the website
+scripts/profile-demo.sh build/profile-demo/sk sk # Slovak
 ```
 
 - The cards are this Mac's displays and the loop needs two, the built-in and
@@ -70,8 +70,9 @@ scripts/profile-demo.sh build/profile-demo/sk sk # Slovak, for the website
   sizes the take switches between (LG UltraFine, 2560 × 1440 and
   2048 × 1152); a retake on another setup must update that text in the same
   commit.
-- Besides the GIFs, the script writes an MP4 and a poster per appearance for a
-  website, and a contact sheet to review before publishing.
+- Besides the GIFs, the script writes an MP4 and a poster per appearance, and
+  a contact sheet to review before publishing. The clips on viberes.app are
+  made another way, see [website/README.md](../../website/README.md).
 
 `docs/hero-resolution.gif` and `docs/hero-resolution-dark.gif`, under
 "Switching resolution", show a size picked in the display detail. They come

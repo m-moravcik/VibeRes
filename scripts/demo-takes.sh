@@ -3,9 +3,11 @@
 # example displays: a stand-in for a 14-inch MacBook Pro's built-in Retina
 # display and a 27-inch 4K monitor (scripts/virtual-display.m). The harness
 # process sees only those two (scripts/demo-displays.c), by the names they
-# were given (scripts/demo-names.m); the Mac's own
-# displays, their arrangement and every other app are left as they are, and
-# the example displays go away when the takes end. No permission is needed.
+# were given (scripts/demo-names.m). The example
+# displays are still added to this Mac's desktop, so windows may move until
+# they go away at the end. No permission prompt appears. VibeRes must not be
+# running: its auto-apply reacts to the set of displays changing and can
+# switch the Mac's real modes and main display.
 #
 #   scripts/demo-takes.sh [output-dir]      # default build/demo-takes
 #   scripts/website-media.sh build/demo-takes   # then encode for the website
@@ -45,6 +47,11 @@ cleanup() {
     "$LSREGISTER" -u "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+
+if pgrep -x VibeRes >/dev/null; then
+    echo "quit VibeRes first: it could change your displays when the example displays go away" >&2
+    exit 1
+fi
 
 for part in shots motion save profile; do
     if [ -e "$OUT/$part" ]; then /usr/bin/trash "$OUT/$part"; fi

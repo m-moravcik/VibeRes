@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 
 /// Development harness: renders the website's "Save profile" clip, the current
 /// displays saved as a new profile from the popover. Debug builds only;
-/// `scripts/save-profile-demo.sh` drives it and encodes the MP4s.
+/// `scripts/demo-takes.sh` drives it and `scripts/website-media.sh` encodes
+/// the MP4s.
 ///
 /// The story: the pointer clicks "+ Save", the form takes the pills' place,
 /// the name is typed over the suggested one, the pointer clicks Save, and the
@@ -17,8 +18,8 @@ import UniformTypeIdentifiers
 /// second while its animations play. The clicks and the keystrokes are events
 /// sent to that window, so the form's own code runs (`buildInitialFormState`,
 /// the name field's focus, `commitSave`, `ProfileStore.captureCurrent`). The
-/// profiles live in a scratch directory; the display list is this Mac's, read
-/// once and never changed. Nothing reaches WindowServer and no screen is
+/// profiles live in a scratch directory; the displays are the ones this process
+/// sees, read once and never changed. Nothing reaches WindowServer and no screen is
 /// recorded, so the harness needs no Screen Recording permission.
 @MainActor
 enum SaveProfileDemo {

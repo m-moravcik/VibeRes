@@ -82,3 +82,6 @@ docs/superpowers/
 # Apple's product bezels for the website. Apple's licence does not let them be
 # redistributed on their own, so each deployer makes them (website/README.md).
 website/assets/devices/
+
+# Local state and cache of `wrangler pages dev` and deploy (website/README.md).
+.wrangler/

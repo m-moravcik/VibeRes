@@ -74,10 +74,15 @@ any other), by contact frames, on:
 Differences that are part of a clip's content are fine: the resolution switch
 it shows, the profile it applies, the dimensions of its role. Any other
 mismatch (an older popover, another version, other display names or style):
-record that clip again from the current release and compare again, without
-asking first. `scripts/demo-takes.sh` records them all in one run, so the
-simplest way to keep the set consistent is to record and publish them
-together.
+record that clip again from the current release and compare again.
+`scripts/demo-takes.sh` records them all in one run, so the simplest way to
+keep the set consistent is to record and publish them together.
+
+A recording run adds two example displays to the desktop of the Mac it runs
+on, so get the Mac owner's go-ahead first and quit VibeRes (the script stops
+if it is running). `scripts/website-media.sh` writes into
+`build/website-media`, every clip and still as `-v3`. Copy the reviewed set
+into `assets/media/` under names not published yet and update `index.html`.
 
 Every image and clip has at least 2x its largest CSS size, and 3x where
 phones show it: the tab clips are 900 px for the 300 CSS px the menu tour

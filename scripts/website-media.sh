@@ -3,7 +3,10 @@
 # frames, at the sizes the page needs on Retina screens. Nothing is enlarged:
 # every output is the frames' own size or smaller.
 #
-#   scripts/website-media.sh IN [OUT]    # OUT defaults to website/assets/media
+#   scripts/website-media.sh IN [OUT]    # OUT defaults to build/website-media
+#
+# Never written straight into website/assets/media: published names are cached,
+# so a reviewed set goes in under new names (website/README.md).
 #
 # IN holds the takes, rendered on the example displays (see
 # scripts/demo-takes.sh):
@@ -26,7 +29,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IN="$1"
-OUT="${2:-website/assets/media}"
+OUT="${2:-build/website-media}"
+mkdir -p "$OUT"
 FPS=30
 X264=(-c:v libx264 -preset veryslow -tune animation -movflags +faststart -an -pix_fmt yuv420p)
 
