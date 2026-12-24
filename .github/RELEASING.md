@@ -256,7 +256,7 @@ grep -q "version \"$VERSION\"" Formula/viberes.rb || fail "Formula/viberes.rb ve
 grep -q "tag: \"v$VERSION\"" Formula/viberes.rb || fail "Formula/viberes.rb tag is not v$VERSION"
 [ -s "release-notes/$VERSION.md" ] || fail "no release notes at release-notes/$VERSION.md"
 if grep -q $'\xe2\x80\x94' "release-notes/$VERSION.md"; then fail "the release notes hold an em dash"; fi
-APPLE_LINE='Signed with an Apple Developer ID and notarized by Apple. Requires macOS 26 or later.'
+APPLE_LINE='Signed with an Apple Developer ID and notarized by Apple. Requires macOS 15 or later.'
 [ "$(grep -v '^[[:space:]]*$' "release-notes/$VERSION.md" | tail -n 1 | sed 's/[[:space:]]*$//')" = "$APPLE_LINE" ] \
   || fail "the last line of the release notes is not the Apple line release.yml expects"
 
@@ -291,7 +291,7 @@ The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSIO
 3. Write `release-notes/X.Y.Z.md`: short bullets of what changed for the user,
    ending with this line:
    ```
-   Signed with an Apple Developer ID and notarized by Apple. Requires macOS 26 or later.
+   Signed with an Apple Developer ID and notarized by Apple. Requires macOS 15 or later.
    ```
    The update window is where people decide whether to trust an update, so it
    says who stands behind it. It says exactly what happens: the app is signed
@@ -301,8 +301,9 @@ The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSIO
    `LSMinimumSystemVersion` resolves to (the project-wide
    `MACOSX_DEPLOYMENT_TARGET` only when the target sets none), and "or later"
    says it is the oldest macOS that runs the app, not the only one
-   (2026-11-14; 0.12.0 and older say "Requires macOS 26." and stay as
-   published, since the appcast that carries them is signed). No em dash.
+   (2026-11-14; 0.14.0 and older name macOS 26, and 0.12.0 and older say
+   "Requires macOS 26."; all stay as published, since the appcast that carries
+   them is signed). No em dash.
    The workflow refuses notes that are missing, hold an em dash or end with
    anything other than that exact line. They become the GitHub release body
    and Sparkle's update window. Since 0.11.0 the notes
