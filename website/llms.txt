@@ -12,6 +12,7 @@
 ## Links
 
 - [Website](https://viberes.app/)
+- [EasyRes alternative for Mac](https://viberes.app/easyres-alternative/)
 - [Source code and README](https://github.com/m-moravcik/VibeRes)
 - [Latest release](https://github.com/m-moravcik/VibeRes/releases/latest)
 - [Changelog](https://github.com/m-moravcik/VibeRes/blob/main/CHANGELOG.md)

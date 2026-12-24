@@ -26,6 +26,10 @@ scripts/stage-website.sh build/site
 npx wrangler pages deploy build/site --project-name=viberes --branch=main
 ```
 
+After a deploy that adds, removes or renames a page,
+[resubmit the sitemap](../docs/search-engines.md#resubmit-the-sitemap) to the
+search engines.
+
 `_worker.js` runs in front of the files there: it redirects
 `www.viberes.app` to `https://viberes.app/` (301, path and query kept), cuts
 byte ranges for the videos (Pages itself answers a range with the whole file,
@@ -90,9 +94,8 @@ gives them on phones (`styles.css` keeps it at that), the hero clips 1440
 and 1680 px for 618 and 760 CSS px. Nothing is enlarged.
 Give a changed file a new name: Cloudflare keeps static files in its cache for
 up to four hours, and browsers too. `styles.css` and `site.js` keep theirs;
-their links in `index.html` and `404.html` carry `?v=` and the first 8
-characters of `cat website/styles.css website/site.js | shasum`, so change
-that with them.
+their links in every HTML page carry `?v=` and the first 8 characters of
+`cat website/styles.css website/site.js | shasum`, so change that with them.
 
 `robots.txt`, `sitemap.xml` and `llms.txt` assume the site is served at
 https://viberes.app/; the JSON-LD block in `index.html` carries only facts the
