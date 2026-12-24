@@ -8,7 +8,10 @@ https://viberes.app is registered in two search consoles:
 | Bing Webmaster Tools | Imported from Google Search Console, sitemap submitted by hand |
 
 Keep the TXT record: Google checks it again from time to time, and the property
-loses its verification when the record is gone.
+loses its verification when the record is gone. Keep the account that verified
+the property and Bing's access to Search Console as well: Google removes access
+once no verified owner is left, and Bing keeps checking the import against
+Search Console.
 
 ## Resubmit the sitemap
 
@@ -24,5 +27,4 @@ renames a page:
 3. Bing Webmaster Tools: select the site, then Sitemaps, press Submit sitemap,
    enter the same address and press Submit.
 
-The consoles report on search results only. They need no script on the site, and
-the site measures no visitors.
+Neither console needs a script on the site, and the site measures no visitors.

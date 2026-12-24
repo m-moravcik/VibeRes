@@ -26,6 +26,10 @@ scripts/stage-website.sh build/site
 npx wrangler pages deploy build/site --project-name=viberes --branch=main
 ```
 
+After a deploy that adds, removes or renames a page,
+[resubmit the sitemap](../docs/search-engines.md#resubmit-the-sitemap) to the
+search engines.
+
 `_worker.js` runs in front of the files there: it redirects
 `www.viberes.app` to `https://viberes.app/` (301, path and query kept), cuts
 byte ranges for the videos (Pages itself answers a range with the whole file,
