@@ -29,6 +29,7 @@ struct ShortcutRecorder<Accessory: View>: View {
     @ViewBuilder var accessory: () -> Accessory
 
     @Environment(HotkeyCenter.self) private var hotkeys
+    @Environment(\.isEnabled) private var isEnabled
     @State private var session: RecorderSession
     private var isRecording: Bool {
         get { session.isRecording }
@@ -101,6 +102,11 @@ struct ShortcutRecorder<Accessory: View>: View {
             }
         }
         .onDisappear(perform: stopRecording)
+        // A recorder that is kept in the tree while hidden (the list under a
+        // display on macOS 15) is disabled instead of disappearing.
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled { stopRecording() }
+        }
         // Covers the popover closing and the Settings window losing focus,
         // which would otherwise leave every shortcut suspended.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in

@@ -174,10 +174,9 @@ struct DisplayStoreDismissWiringTests {
         #expect(origin == CGPoint(x: 1293, y: 841))
     }
 
-    /// From the review of the macOS 15 change: with two displays the popover
-    /// must not move under the other display's icon. The first icon is the
-    /// macOS 15.7 reading above, the second the macOS 27 one, placed to its
-    /// right.
+    /// With two displays the popover must not move under the other display's
+    /// icon. The first icon is the macOS 15.7 reading above, the second the
+    /// macOS 27 one, placed to its right.
     @Test("The popover keeps to the menu bar icon on its own screen")
     func statusItemOnPopoverScreen() {
         let left = (frame: CGRect(x: 1663, y: 1176, width: 38, height: 24),
