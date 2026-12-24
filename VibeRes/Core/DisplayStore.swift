@@ -560,8 +560,8 @@ final class DisplayStore {
         }
     }
 
-    /// The gap the system leaves between the menu bar icon and the popover,
-    /// measured on macOS 15.
+    /// The gap the system leaves between the menu bar icon and the popover it
+    /// opens, measured on macOS 15 and 27.
     nonisolated static let popoverGap: CGFloat = 2
 
     /// Where the system itself puts the popover: left edges aligned with the
@@ -584,8 +584,9 @@ final class DisplayStore {
             return
         }
         if #available(macOS 26, *) { return }
+        // The status item can have further windows that are on no screen.
         guard let item = NSApp.windows.first(where: {
-            $0.isVisible && String(describing: type(of: $0)) == "NSStatusBarWindow"
+            $0.isVisible && $0.screen != nil && String(describing: type(of: $0)) == "NSStatusBarWindow"
         }), let screen = item.screen else { return }
         for window in NSApp.windows
             where window.isVisible && String(describing: type(of: window)).contains("MenuBarExtra") {

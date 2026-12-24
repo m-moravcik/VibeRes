@@ -162,13 +162,15 @@ struct DisplayStoreDismissWiringTests {
         #expect(DisplayStore.popoverOrigin(popover: size, statusItem: item, screen: screen) == expected)
     }
 
+    /// Read on macOS 27, whose system places the popover itself: the case the
+    /// macOS 15 readings lack, an icon with room to its right.
     @Test("Where there is room, the popover's left edge follows the icon's")
     func popoverOriginWithRoom() {
         let origin = DisplayStore.popoverOrigin(
             popover: CGSize(width: 298, height: 207),
-            statusItem: CGRect(x: 1000, y: 1176, width: 38, height: 24),
-            screen: CGRect(x: 0, y: 0, width: 1920, height: 1200)
+            statusItem: CGRect(x: 1293, y: 1050, width: 38, height: 30),
+            screen: CGRect(x: 0, y: 0, width: 1920, height: 1080)
         )
-        #expect(origin == CGPoint(x: 1000, y: 967))
+        #expect(origin == CGPoint(x: 1293, y: 841))
     }
 }
