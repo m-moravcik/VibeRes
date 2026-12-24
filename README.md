@@ -2,6 +2,8 @@
 
 # VibeRes
 
+**Website:** [viberes.app](https://viberes.app/)
+
 A modern menubar resolution switcher for macOS. Native SwiftUI, live hover preview, multi-display profiles, Shortcuts.app integration, and a sibling CLI. Spiritual successor to the abandoned [EasyRes](http://easyres.softwar.io/).
 
 Available in six languages: English, Slovak, Czech, German, Spanish and French.
