@@ -5,8 +5,9 @@ import Testing
 
 /// The popover window takes its height from the detail view's first layout.
 /// macOS 15 keeps that height when the display is opened through accessibility
-/// (what VoiceOver does), so a first guess taller than the content left the
-/// window 565 points tall around 367 points of content.
+/// (what VoiceOver does), so a first guess taller than the content stays: the
+/// list guessed at its 480-point cap made 527 points with the header, around
+/// 367 points of content.
 @Suite("Display detail height", .serialized)
 @MainActor
 struct DisplayDetailHeightTests {
