@@ -3,7 +3,8 @@ import SwiftUI
 struct MenuContent: View {
     @Environment(DisplayStore.self) private var store
     @Environment(Preferences.self) private var preferences
-    @State private var path = NavigationPath()
+    /// The displays opened from the list, at most one.
+    @State private var path: [DisplayInfo.ID] = []
     @State private var menuTracking = false
     /// Counts closes, for the views that drop what belonged to the last open.
     @State private var popoverSession = 0
@@ -18,13 +19,7 @@ struct MenuContent: View {
             if !preferences.onboardingShown {
                 OnboardingView()
             } else {
-                NavigationStack(path: $path) {
-                    RootView(path: $path)
-                        .navigationDestination(for: DisplayInfo.ID.self) { displayID in
-                            DisplayDetailView(displayID: displayID)
-                        }
-                }
-                .environment(\.popoverSession, popoverSession)
+                pages.environment(\.popoverSession, popoverSession)
             }
         }
         .frame(width: Design.Layout.popoverWidth)
@@ -58,10 +53,30 @@ struct MenuContent: View {
             guard let window = note.object as? NSWindow else { return }
             let className = String(describing: type(of: window))
             if className.contains("MenuBarExtra") || className.contains("StatusBar") || className.contains("Popover") {
-                path = NavigationPath()
+                path = []
                 popoverSession += 1
                 store.popoverDidClose()
             }
+        }
+    }
+
+    /// macOS 15 makes the window of a `NavigationStack` 38 points taller than
+    /// the pushed view when no pointer event follows the push (VoiceOver, the
+    /// keyboard), and hiding the window toolbar does not take them back. So
+    /// there the two pages are swapped without one.
+    @ViewBuilder
+    private var pages: some View {
+        if #available(macOS 26.0, *) {
+            NavigationStack(path: $path) {
+                RootView(path: $path)
+                    .navigationDestination(for: DisplayInfo.ID.self) { displayID in
+                        DisplayDetailView(displayID: displayID)
+                    }
+            }
+        } else if let displayID = path.last {
+            DisplayDetailView(displayID: displayID, onBack: { path = [] })
+        } else {
+            RootView(path: $path)
         }
     }
 }
@@ -75,14 +90,14 @@ struct RootView: View {
     @Environment(\.updater) private var updater
     @Environment(HotkeyCenter.self) private var hotkeys: HotkeyCenter?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var path: NavigationPath
+    @Binding var path: [DisplayInfo.ID]
     /// The MAIN badge is one element that moves between cards.
     @Namespace private var mainBadge
     /// Opens the inline save form on appear. Only the screenshot harness sets
     /// it; the popover always starts on the pills.
     private let opensSaveForm: Bool
 
-    init(path: Binding<NavigationPath>, opensSaveForm: Bool = false) {
+    init(path: Binding<[DisplayInfo.ID]>, opensSaveForm: Bool = false) {
         _path = path
         self.opensSaveForm = opensSaveForm
     }
@@ -365,6 +380,9 @@ private struct DisplayCard: View {
 
 struct DisplayDetailView: View {
     let displayID: CGDirectDisplayID
+    /// Set where no `NavigationStack` holds this view, so `dismiss` has
+    /// nothing to pop.
+    private let onBack: (() -> Void)?
     @Environment(DisplayStore.self) private var store
     @Environment(Preferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
@@ -405,8 +423,9 @@ struct DisplayDetailView: View {
 
     /// `hoveredGroupID` starts the view with that row under the cursor, so the
     /// screenshot harness can show the preview. The popover passes nothing.
-    init(displayID: CGDirectDisplayID, hoveredGroupID: String? = nil) {
+    init(displayID: CGDirectDisplayID, hoveredGroupID: String? = nil, onBack: (() -> Void)? = nil) {
         self.displayID = displayID
+        self.onBack = onBack
         _hoveredGroupID = State(initialValue: hoveredGroupID)
     }
 
@@ -483,10 +502,13 @@ struct DisplayDetailView: View {
             }
         }
         .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .windowToolbar)
     }
 
     // MARK: Header
+
+    private func goBack() {
+        if let onBack { onBack() } else { dismiss() }
+    }
 
     private var navTitle: some View {
         Text(display?.name ?? "Display")
@@ -502,7 +524,7 @@ struct DisplayDetailView: View {
             // full width in a ZStack drew a long title under "Zurück".
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Design.Spacing.s) {
-                    BackButton { dismiss() }
+                    BackButton { goBack() }
                     navTitle.frame(maxWidth: .infinity)
                     // A label, not a second button: BackButton carries the
                     // cancel shortcut, which must have one owner.
@@ -511,7 +533,7 @@ struct DisplayDetailView: View {
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: Design.Spacing.s) {
-                    BackButton { dismiss() }
+                    BackButton { goBack() }
                     navTitle.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
