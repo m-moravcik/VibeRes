@@ -125,10 +125,10 @@ enum SaveProfileDemo {
         struct Wait {
             let start: Double
             let end: Double
-            /// Without the moments after a click that no take samples:
-            /// nothing has changed in them yet.
+            /// Without the moments after a click that no take samples: hardly
+            /// anything has changed in them yet.
             var width: Double {
-                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, Script.animationStart) }
+                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, ClickWatch.deadline) }
                 return end - start - still.reduce(0, +)
             }
         }
@@ -182,6 +182,43 @@ enum SaveProfileDemo {
                 reasons.append("in \(cut.count - beforeForm) a later click or key took effect late")
             }
             return "\(left): \(reasons.joined(separator: ", ")). This usually means the Mac is too busy; let other work finish and record again"
+        }
+    }
+
+    /// Follows the turns of the main run loop after a click that opens or
+    /// closes the form, until the click's animation is sure to run. SwiftUI
+    /// starts it a turn or two after it has handled the click, which was
+    /// measured to take 8 to 29 ms. Whatever holds the loop up before that, a
+    /// capture too, makes the animation start that much later than in the
+    /// other takes, and the clip, made of all of them, jumps back. Once the
+    /// animation runs, a hold-up no longer shifts it.
+    nonisolated struct ClickWatch {
+        enum State { case waiting, running, late }
+
+        /// Turns closer together than this are free: the take's ticker turns
+        /// the loop every 2 ms.
+        static let freeTurn = 0.005
+        /// This many free turns in a row and the animation runs. Up to three
+        /// come before SwiftUI begins to handle the click.
+        static let freeTurns = 5
+        /// The animation has to run by this long after the click was due. One
+        /// limit for all hold-ups together, so that short ones cannot add up.
+        static let deadline = 0.045
+
+        let click: Double
+        private var lastTurn: Double
+        private var free = 0
+
+        init(click: Double) {
+            self.click = click
+            lastTurn = click
+        }
+
+        mutating func turn(at time: Double) -> State {
+            guard time <= click + Self.deadline else { return .late }
+            free = time - lastTurn < Self.freeTurn ? free + 1 : 0
+            lastTurn = time
+            return free < Self.freeTurns ? .waiting : .running
         }
     }
 
@@ -270,14 +307,6 @@ enum SaveProfileDemo {
         static let saveRelease = 4.10
         /// The clicks that open and close the form.
         static let clicks = [addRelease, saveRelease]
-        /// SwiftUI starts the form's animations with the first screen refresh
-        /// after the click, measured at up to 18 ms after it. If the main
-        /// thread is busy then, the animation starts that much later than in
-        /// the other takes, and the clip, made of all of them, jumps back. So
-        /// for this long after such a click no capture starts, and a take
-        /// held up for longer than this is cut at the click. Once the
-        /// animation runs, a hold-up no longer shifts it.
-        static let animationStart = 0.025
 
         /// Where the pointer is: it starts and ends on the form's Save button
         /// (`save`), so it does not jump when the loop starts again.
@@ -350,6 +379,9 @@ enum SaveProfileDemo {
         private var cutAt: Double?
         /// Where the mouse button went down, nil once it is up again.
         private var pressed: CGPoint?
+        /// Set from a click that opens or closes the form until its animation
+        /// runs. No capture starts meanwhile.
+        private var watch: ClickWatch?
         /// When the captures started and how long they took. A capture does
         /// not start when it would still run as an event comes due, so the
         /// event is not held up behind it. What a capture costs changes
@@ -477,12 +509,14 @@ enum SaveProfileDemo {
             let frameCount = Int((Script.length * SaveProfileDemo.fps).rounded())
             var samples: [Sample] = []
             var nextFrame = 0
-            var lastTurn = 0.0
             var done = false
 
             start = ProcessInfo.processInfo.systemUptime
             schedule(at: Script.addPress) { $0.click(.leftMouseDown, at: buttons.add) }
-            schedule(at: Script.addRelease) { $0.click(.leftMouseUp, at: buttons.add) }
+            schedule(at: Script.addRelease) {
+                $0.click(.leftMouseUp, at: buttons.add)
+                $0.watch = ClickWatch(click: Script.addRelease)
+            }
             // A late look still tells whether the form is in place, so it is
             // not held to its time.
             timer(at: Script.locate) {
@@ -492,7 +526,10 @@ enum SaveProfileDemo {
                 schedule(at: Script.keys[index]) { $0.press(character) }
             }
             schedule(at: Script.savePress) { $0.click(.leftMouseDown, at: buttons.save) }
-            schedule(at: Script.saveRelease) { $0.click(.leftMouseUp, at: buttons.save) }
+            schedule(at: Script.saveRelease) {
+                $0.click(.leftMouseUp, at: buttons.save)
+                $0.watch = ClickWatch(click: Script.saveRelease)
+            }
             // Typing done, the name field ends editing. See `Script.endEditing`.
             schedule(at: Script.endEditing) { _ = $0.window.makeFirstResponder(nil) }
 
@@ -506,10 +543,12 @@ enum SaveProfileDemo {
                 MainActor.assumeIsolated {
                     guard let self, !done, self.cutAt == nil else { return }
                     let t = self.now
-                    defer { lastTurn = self.now }
-                    if let click = Script.clicks.last(where: { $0 <= t }), lastTurn < click + Script.animationStart {
-                        if t - max(lastTurn, click) > Script.animationStart { self.cutAt = click }
-                        if self.cutAt != nil || t < click + Script.animationStart { return }
+                    switch self.watch?.turn(at: t) {
+                    case .waiting: return
+                    case .late:
+                        self.cutAt = self.watch?.click
+                        return
+                    case .running, nil: self.watch = nil
                     }
                     pending.removeAll { $0.time <= t - 0.5 / SaveProfileDemo.fps }
                     let atTarget = pending.contains { $0.time <= t }

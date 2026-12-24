@@ -58,6 +58,38 @@ struct SaveProfileDemoCoverageTests {
         #expect(elsewhere.gaps.count == 1)
     }
 
+    /// What the watch says at each turn, given in ms after the click.
+    private func watch(_ turns: [Double]) -> [SaveProfileDemo.ClickWatch.State] {
+        var watch = SaveProfileDemo.ClickWatch(click: 1.40)
+        return turns.map { watch.turn(at: 1.40 + $0 / 1000) }
+    }
+
+    @Test("Captures start again once the click's animation runs", arguments: [
+        // Logged in undisturbed takes: the form opening, the form closing.
+        [0.6, 18.9, 24.5, 25.2, 27.7, 29.8, 31.8, 33.7],
+        [1.9, 10.9, 13.2, 15.2, 17.6, 19.3, 21.5],
+        // A closing that was handled from 5.9 to 18.6 ms, as logged, with the
+        // free turns before and after it at the ticker's pace.
+        [1.9, 3.9, 5.9, 18.6, 20.7, 22.8, 24.9, 27.0, 29.1],
+    ])
+    func captureWaitsForTheAnimation(turns: [Double]) {
+        let states = watch(turns)
+        #expect(states.last == .running)
+        #expect(states.dropLast().allSatisfy { $0 == .waiting })
+    }
+
+    @Test("A take whose animation started late is cut", arguments: [
+        // Logged: 23 ms to handle the click, then a stall. The form opened
+        // 103 ms late.
+        [0.8, 23.7, 155.9],
+        // Two hold-ups in a row, each shorter than handling a click can take.
+        [1.0, 25.5, 49.5],
+    ])
+    func lateAnimationCutsTheTake(turns: [Double]) {
+        let states = watch(turns)
+        #expect(states == [.waiting, .waiting, .late])
+    }
+
     @Test("When no take got as far as the form, the failure says the form had not appeared")
     func saysTheFormHadNotAppeared() throws {
         var coverage = Coverage()
