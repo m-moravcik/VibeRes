@@ -8,7 +8,7 @@ A modern menubar resolution switcher for macOS. Native SwiftUI, live hover previ
 
 Available in six languages: English, Slovak, Czech, German, Spanish and French.
 
-> Requires **macOS 26 Tahoe** or later. Universal binary — developed and tested on Apple silicon, and the Intel slice ships for the Macs Tahoe still supports. See [Older macOS](#older-macos) for backporting notes.
+> Requires **macOS 15 Sequoia** or later. Universal binary, developed and tested on Apple silicon; the Intel slice ships for the Intel Macs that can run these versions. See [Older macOS](#older-macos) for backporting notes.
 
 <p align="center">
   <picture>
@@ -266,7 +266,7 @@ VibeRes also stops nagging on its own: after two failed grant attempts it stops 
 
 ## Older macOS
 
-The current code targets macOS 26 because it leans on every modern API at once. Lowering the deployment target is mostly a one-line change in `project.yml` for **macOS 15 Sequoia** — everything compiles. **macOS 14 Sonoma** should also work as-is. **macOS 13 Ventura** needs a small refactor (~30 lines): `@Observable` is macOS 14+, so `DisplayStore` and `ProfileStore` would have to fall back to `ObservableObject` + `@Published`. **macOS 12 Monterey** and older would be a rewrite — `MenuBarExtra(.window)`, `NavigationStack`, `SMAppService.mainApp`, and AppIntents all arrived in 13.
+The minimum is **macOS 15 Sequoia**. The code also builds for **macOS 14 Sonoma** with only the deployment target in `project.yml` lowered, but the app has never been run there. **macOS 13 Ventura** needs a small refactor (~30 lines): `@Observable` is macOS 14+, so `DisplayStore` and `ProfileStore` would have to fall back to `ObservableObject` + `@Published`. **macOS 12 Monterey** and older would be a rewrite — `MenuBarExtra(.window)`, `NavigationStack`, `SMAppService.mainApp`, and AppIntents all arrived in 13.
 
 ---
 

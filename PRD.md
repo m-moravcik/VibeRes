@@ -101,12 +101,12 @@ argued through, and why.
 | Decision | Value | Why |
 |---|---|---|
 | Language | Swift 6.0, `SWIFT_STRICT_CONCURRENCY: complete` on **every** target | The app drives WindowServer from several event sources — timers, CG callbacks, wake notifications. Data races here corrupt display state |
-| Deployment target | macOS 26.0 | The code leans on `@Observable`, `MenuBarExtra(.window)`, `NavigationStack`, `SMAppService`, App Intents and ScreenCaptureKit at once. See §7 for what a backport costs |
+| Deployment target | macOS 15.0 | The oldest macOS the app has been run on. The code leans on `@Observable`, `MenuBarExtra(.window)`, `NavigationStack`, `SMAppService`, App Intents and ScreenCaptureKit at once. See §7 for older systems |
 | UI | SwiftUI in `MenuBarExtra(.window)` | The original plan specified `NSStatusItem` + `NSPopover` and rejected `MenuBarExtra`. `MenuBarExtra` won on the amount of AppKit it removes; the cost is its cached panel geometry, which the app works around explicitly (`DisplayStore.dismissStaleMenuBarPopover`) |
 | Architecture | `VibeRes/Core` is shared verbatim with the CLI; it also uses AppKit, SwiftUI and Carbon.HIToolbox, without requiring an app bundle | User-facing copy in Core stays English and is localised in `VibeRes/UI`; see §4.12 |
 | Dependencies | Sparkle, pinned by exact version. Nothing else | An updater is the one dependency whose compromise is arbitrary code execution, so it is pinned and watched (§8) |
 | Project file | `project.yml` via XcodeGen; `*.xcodeproj` is generated and gitignored | One reviewable source of truth for build settings |
-| Binary | Universal (arm64 + x86_64) | macOS 26 still supports a handful of Intel Macs, and the slice costs nothing but download size |
+| Binary | Universal (arm64 + x86_64) | macOS 15 and 26 still support some Intel Macs, and the slice costs nothing but download size |
 | Distribution | Developer ID signed, notarized, stapled; GitHub Releases, Homebrew cask and formula, Sparkle feed | See §2 for why not the App Store |
 | Licence | MIT | |
 
@@ -512,10 +512,13 @@ Hard-won, and easy to rediscover the expensive way.
 
 ## 7. Older macOS
 
-Lowering the deployment target is mostly one line in `project.yml`:
+The minimum is macOS 15 Sequoia. There the app works around two things the
+system does with its popover: it leaves an open one in the bottom left corner
+after a display change (`DisplayStore.popoverOrigin`), and it keeps the height
+of the first layout (`DisplayDetailView`). Going lower:
 
-- **macOS 15 Sequoia** — everything compiles.
-- **macOS 14 Sonoma** — should work as-is.
+- **macOS 14 Sonoma** - builds with only the deployment target in `project.yml`
+  lowered; never run there.
 - **macOS 13 Ventura** — needs ~30 lines: `@Observable` is macOS 14+, so
   `DisplayStore` and `ProfileStore` would fall back to `ObservableObject` +
   `@Published`.

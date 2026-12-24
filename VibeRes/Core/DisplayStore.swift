@@ -344,6 +344,9 @@ final class DisplayStore {
             // because a resolution change also fires a reconfiguration
             // callback — taking the outcome note and the Revert row with it.
             self.handlePopover(after: self.applyRefresh(triggeredByCallback: true))
+            // After the dismissal above, so a popover that just closed is
+            // left alone.
+            self.reanchorOpenPopover()
         }
     }
 
@@ -556,6 +559,44 @@ final class DisplayStore {
             window.setFrameOrigin(.zero)
         }
     }
+
+    /// The gap the system leaves between the menu bar icon and the popover,
+    /// measured on macOS 15.
+    nonisolated static let popoverGap: CGFloat = 2
+
+    /// Where the system itself puts the popover: left edges aligned with the
+    /// menu bar icon, or right edges where that would not fit the screen.
+    nonisolated static func popoverOrigin(popover: CGSize, statusItem: CGRect, screen: CGRect) -> CGPoint {
+        let fits = statusItem.minX + popover.width <= screen.maxX
+        return CGPoint(
+            x: fits ? statusItem.minX : statusItem.maxX - popover.width,
+            y: statusItem.minY - popoverGap - popover.height
+        )
+    }
+
+    /// macOS 15 leaves an open popover in the bottom left corner (or where the
+    /// old screen size had it) after any display change, made here or outside.
+    /// Puts it back under its icon. Later systems are left to place it
+    /// themselves.
+    private func reanchorOpenPopover() {
+        if let reanchorPopoverOverride {
+            reanchorPopoverOverride()
+            return
+        }
+        if #available(macOS 26, *) { return }
+        guard let item = NSApp.windows.first(where: {
+            $0.isVisible && String(describing: type(of: $0)) == "NSStatusBarWindow"
+        }), let screen = item.screen else { return }
+        for window in NSApp.windows
+            where window.isVisible && String(describing: type(of: window)).contains("MenuBarExtra") {
+            window.setFrameOrigin(Self.popoverOrigin(
+                popover: window.frame.size, statusItem: item.frame, screen: screen.frame
+            ))
+        }
+    }
+
+    /// Test seam, same rationale as `dismissStalePopoverOverride`.
+    var reanchorPopoverOverride: (() -> Void)?
 
     /// True while `apply` refreshes right after its own successful write.
     private var refreshingAfterOwnWrite = false
