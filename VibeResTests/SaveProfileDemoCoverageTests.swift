@@ -2,8 +2,6 @@ import Testing
 @testable import VibeRes
 
 /// What the Save-profile recording does with takes that a busy Mac cut short.
-/// Such a take once ended the whole run with "the form's Save button is 851 px
-/// wide": a display card, measured before the form had appeared.
 @Suite("Save profile demo on a busy Mac")
 struct SaveProfileDemoCoverageTests {
     typealias Coverage = SaveProfileDemo.Coverage
@@ -48,12 +46,24 @@ struct SaveProfileDemoCoverageTests {
         #expect(abs(target.time - 1.6) < 1e-9)
     }
 
+    @Test("No take is spent on the moments after a click that none samples")
+    func unsampledMomentsAreNoGap() {
+        // The sample at 1.40 s, the click on + Save, is missing, which leaves
+        // 67 ms. At 2.00 s, with no click, the same wait is a gap.
+        var click = Coverage()
+        click.add(Self.everyFrame.filter { abs($0 - 1.40) > 0.001 }, cutAt: nil)
+        #expect(click.gaps.isEmpty)
+        var elsewhere = Coverage()
+        elsewhere.add(Self.everyFrame.filter { abs($0 - 2.00) > 0.001 }, cutAt: nil)
+        #expect(elsewhere.gaps.count == 1)
+    }
+
     @Test("When no take got as far as the form, the failure says the form had not appeared")
     func saysTheFormHadNotAppeared() throws {
         var coverage = Coverage()
         for _ in 0..<3 { coverage.add(before(1.40), cutAt: 1.40) }
         let message = try #require(coverage.shortfall)
-        #expect(message.contains("in 3 the save form had not appeared yet"))
+        #expect(message.contains("in 3 the save form had not appeared in time"))
         #expect(message.contains("the Mac is too busy"))
         #expect(!message.contains("later click"))
     }
@@ -63,7 +73,7 @@ struct SaveProfileDemoCoverageTests {
         var coverage = Coverage()
         coverage.add(before(3.95), cutAt: 3.95)
         let message = try #require(coverage.shortfall)
-        #expect(message.contains("in 1 a later click or key came late"))
+        #expect(message.contains("in 1 a later click or key took effect late"))
         #expect(!message.contains("form"))
     }
 

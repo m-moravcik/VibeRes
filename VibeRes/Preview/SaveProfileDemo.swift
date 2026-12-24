@@ -74,11 +74,12 @@ enum SaveProfileDemo {
         // wider than `sampleGap`: each later take holds its captures back
         // so that one lands in the middle of every gap still open. Every
         // sample is the real popover at the moment it was taken; the takes
-        // are interchangeable because each one's clicks and keys land on
-        // their scheduled time and the form is in place when it should be,
-        // and the app's animations run on the clock from there. On a busy
-        // Mac a take can fall behind that: it ends there, what it recorded
-        // before still counts, and the next one records the rest.
+        // are interchangeable because each one's clicks and keys land and
+        // take effect on their scheduled time and the form is in place when
+        // it should be, and the app's animations run on the clock from
+        // there. On a busy Mac a take can fall behind that: it ends there,
+        // what it recorded before still counts, and the next one records the
+        // rest.
         var takes: [Take] = []
         func makeTake(_ scheme: ColorScheme, _ name: String) -> Take {
             world.reset()
@@ -124,7 +125,12 @@ enum SaveProfileDemo {
         struct Wait {
             let start: Double
             let end: Double
-            var width: Double { end - start }
+            /// Without the moments after a click that no take samples:
+            /// nothing has changed in them yet.
+            var width: Double {
+                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, Script.animationStart) }
+                return end - start - still.reduce(0, +)
+            }
         }
 
         /// When the samples that count were taken, sorted.
@@ -170,10 +176,10 @@ enum SaveProfileDemo {
             let beforeForm = cut.count(where: { $0 <= Script.addRelease })
             var reasons: [String] = []
             if beforeForm > 0 {
-                reasons.append("in \(beforeForm) the save form had not appeared yet when the script needed it")
+                reasons.append("in \(beforeForm) the save form had not appeared in time")
             }
             if beforeForm < cut.count {
-                reasons.append("in \(cut.count - beforeForm) a later click or key came late")
+                reasons.append("in \(cut.count - beforeForm) a later click or key took effect late")
             }
             return "\(left): \(reasons.joined(separator: ", ")). This usually means the Mac is too busy; let other work finish and record again"
         }
@@ -262,6 +268,16 @@ enum SaveProfileDemo {
         static let toSave = 3.10...3.75
         static let savePress = 3.95
         static let saveRelease = 4.10
+        /// The clicks that open and close the form.
+        static let clicks = [addRelease, saveRelease]
+        /// SwiftUI starts the form's animations with the first screen refresh
+        /// after the click, measured at up to 18 ms after it. If the main
+        /// thread is busy then, the animation starts that much later than in
+        /// the other takes, and the clip, made of all of them, jumps back. So
+        /// for this long after such a click no capture starts, and a take
+        /// held up for longer than this is cut at the click. Once the
+        /// animation runs, a hold-up no longer shifts it.
+        static let animationStart = 0.025
 
         /// Where the pointer is: it starts and ends on the form's Save button
         /// (`save`), so it does not jump when the loop starts again.
@@ -461,14 +477,15 @@ enum SaveProfileDemo {
             let frameCount = Int((Script.length * SaveProfileDemo.fps).rounded())
             var samples: [Sample] = []
             var nextFrame = 0
+            var lastTurn = 0.0
             var done = false
 
             start = ProcessInfo.processInfo.systemUptime
             schedule(at: Script.addPress) { $0.click(.leftMouseDown, at: buttons.add) }
             schedule(at: Script.addRelease) { $0.click(.leftMouseUp, at: buttons.add) }
-            // Until the form is seen in place, the samples since the click that
-            // opens it may show it later than the clip has it.
-            schedule(at: Script.locate, ifLateCutAt: Script.addRelease) {
+            // A late look still tells whether the form is in place, so it is
+            // not held to its time.
+            timer(at: Script.locate) {
                 if $0.saveButtonPoint() != buttons.save { $0.cutAt = Script.addRelease }
             }
             for (index, character) in typed.enumerated() where index < Script.keys.count {
@@ -489,6 +506,11 @@ enum SaveProfileDemo {
                 MainActor.assumeIsolated {
                     guard let self, !done, self.cutAt == nil else { return }
                     let t = self.now
+                    defer { lastTurn = self.now }
+                    if let click = Script.clicks.last(where: { $0 <= t }), lastTurn < click + Script.animationStart {
+                        if t - max(lastTurn, click) > Script.animationStart { self.cutAt = click }
+                        if self.cutAt != nil || t < click + Script.animationStart { return }
+                    }
                     pending.removeAll { $0.time <= t - 0.5 / SaveProfileDemo.fps }
                     let atTarget = pending.contains { $0.time <= t }
                     let due = Double(nextFrame) / SaveProfileDemo.fps
@@ -533,16 +555,22 @@ enum SaveProfileDemo {
             return Recording(samples: samples, cutAt: nil)
         }
 
-        private func schedule(at time: Double, ifLateCutAt lateCut: Double? = nil,
-                              _ action: @escaping @MainActor (Take) -> Void) {
+        /// Sends a click or a key, or cuts the take short when it is late.
+        private func schedule(at time: Double, _ action: @escaping @MainActor (Take) -> Void) {
             events.append(time)
+            timer(at: time) {
+                guard $0.now - time <= 0.010 else {
+                    $0.cutAt = time
+                    return
+                }
+                action($0)
+            }
+        }
+
+        private func timer(at time: Double, _ action: @escaping @MainActor (Take) -> Void) {
             let timer = Timer(fire: Date().addingTimeInterval(time - now), interval: 0, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, self.cutAt == nil else { return }
-                    guard self.now - time <= 0.010 else {
-                        self.cutAt = lateCut ?? time
-                        return
-                    }
                     action(self)
                 }
             }
