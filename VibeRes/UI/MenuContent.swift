@@ -483,6 +483,7 @@ struct DisplayDetailView: View {
             }
         }
         .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .windowToolbar)
     }
 
     // MARK: Header
