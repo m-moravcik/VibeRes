@@ -15,11 +15,16 @@ enum Design {
         static let chip: CGFloat = 5
         static let card: CGFloat = 8
         static let popover: CGFloat = 10
-        /// A bordered button at regular and small size on macOS 26, which the
-        /// shortcut recorder's state border follows. Measured on the rendered
-        /// buttons: the corner profiles match pixel for pixel.
-        static let recorder: CGFloat = 7
-        static let recorderSmall: CGFloat = 5
+        /// A bordered button at regular and small size, which the shortcut
+        /// recorder's state border follows. Measured on the rendered buttons
+        /// of macOS 26, where the corner profiles match pixel for pixel, and
+        /// of macOS 15, whose buttons are less round.
+        static var recorder: CGFloat {
+            if #available(macOS 26, *) { 7 } else { 5 }
+        }
+        static var recorderSmall: CGFloat {
+            if #available(macOS 26, *) { 5 } else { 4 }
+        }
     }
 
     enum Layout {
