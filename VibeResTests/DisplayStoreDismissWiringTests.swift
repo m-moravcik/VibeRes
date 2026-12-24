@@ -173,4 +173,20 @@ struct DisplayStoreDismissWiringTests {
         )
         #expect(origin == CGPoint(x: 1293, y: 841))
     }
+
+    /// From the review of the macOS 15 change: with two displays the popover
+    /// must not move under the other display's icon. The first icon is the
+    /// macOS 15.7 reading above, the second the macOS 27 one, placed to its
+    /// right.
+    @Test("The popover keeps to the menu bar icon on its own screen")
+    func statusItemOnPopoverScreen() {
+        let left = (frame: CGRect(x: 1663, y: 1176, width: 38, height: 24),
+                    screen: CGRect(x: 0, y: 0, width: 1920, height: 1200))
+        let right = (frame: CGRect(x: 3213, y: 1050, width: 38, height: 30),
+                     screen: CGRect(x: 1920, y: 0, width: 1920, height: 1080))
+
+        #expect(DisplayStore.statusItem(for: right.screen, among: [left, right])?.frame == right.frame)
+        #expect(DisplayStore.statusItem(for: left.screen, among: [right, left])?.frame == left.frame)
+        #expect(DisplayStore.statusItem(for: nil, among: [right, left])?.frame == right.frame)
+    }
 }

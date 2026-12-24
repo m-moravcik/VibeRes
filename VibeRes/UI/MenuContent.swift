@@ -63,7 +63,7 @@ struct MenuContent: View {
     /// macOS 15 makes the window of a `NavigationStack` 38 points taller than
     /// the pushed view when no pointer event follows the push (VoiceOver, the
     /// keyboard), and hiding the window toolbar does not take them back. So
-    /// there the two pages are swapped without one.
+    /// there the two pages are stacked without one.
     @ViewBuilder
     private var pages: some View {
         if #available(macOS 26.0, *) {
@@ -73,10 +73,23 @@ struct MenuContent: View {
                         DisplayDetailView(displayID: displayID)
                     }
             }
-        } else if let displayID = path.last {
-            DisplayDetailView(displayID: displayID, onBack: { path = [] })
         } else {
-            RootView(path: $path)
+            let displayID = path.last
+            VStack(spacing: 0) {
+                // Stays in the tree under a display, as under a stack: its view
+                // state (a half-typed profile form, the note under the pills)
+                // has to be there after Back. Disabled, so its keyboard
+                // shortcuts stay quiet meanwhile.
+                RootView(path: $path)
+                    .frame(height: displayID == nil ? nil : 0, alignment: .top)
+                    .opacity(displayID == nil ? 1 : 0)
+                    .disabled(displayID != nil)
+                    .allowsHitTesting(displayID == nil)
+                    .accessibilityHidden(displayID != nil)
+                if let displayID {
+                    DisplayDetailView(displayID: displayID, onBack: { path = [] })
+                }
+            }
         }
     }
 }

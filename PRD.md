@@ -517,7 +517,7 @@ system does with its popover: it leaves an open one in the bottom left corner
 after a display change (`DisplayStore.popoverOrigin`), and it keeps the height
 of the first layout (`DisplayDetailView`). A third is in its navigation: a
 `NavigationStack` there leaves the popover 38 points taller than a display
-opened through accessibility, so `MenuContent` swaps the two pages without one.
+opened through accessibility, so `MenuContent` shows the two pages without one.
 Going lower:
 
 - **macOS 14 Sonoma** - builds with only the deployment target in `project.yml`
