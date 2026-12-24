@@ -7,6 +7,39 @@ import SwiftUI
 // is app UI; every part that carries information is captured from the app's
 // own views or drawn by `MenuBarIcon`.
 
+/// The pixels per point a harness renders at: its own default, or
+/// `VIBERES_DEMO_SCALE` (1 to 6) for a sharper take.
+enum DemoScale {
+    static func value(default fallback: CGFloat) -> CGFloat {
+        guard let raw = ProcessInfo.processInfo.environment["VIBERES_DEMO_SCALE"], let value = Double(raw) else {
+            return fallback
+        }
+        return CGFloat(min(max(value, 1), 6))
+    }
+}
+
+/// The off-screen window the harnesses draw the app's views in. It reports
+/// the render scale as its backing scale: views and layers draw at the
+/// window's backing scale, which otherwise comes from this Mac's screen, so
+/// on a 1x monitor (or a 2x one for a 3x take) `cacheDisplay` would only
+/// enlarge what was drawn at the screen's scale.
+final class DemoRenderWindow: NSWindow {
+    let renderScale: CGFloat
+    /// The save form's name field needs a key window to take keystrokes;
+    /// a borderless window cannot become key by default.
+    let acceptsKey: Bool
+
+    init(size: CGSize, renderScale: CGFloat, acceptsKey: Bool = false) {
+        self.renderScale = renderScale
+        self.acceptsKey = acceptsKey
+        super.init(contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
+                   styleMask: [.borderless], backing: .buffered, defer: false)
+    }
+
+    override var backingScaleFactor: CGFloat { renderScale }
+    override var canBecomeKey: Bool { acceptsKey }
+}
+
 /// A calm desktop gradient, the same one the screenshots use.
 struct DemoWallpaper: View {
     let scheme: ColorScheme

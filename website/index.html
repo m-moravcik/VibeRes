@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac resolution switcher in your menu bar - VibeRes</title>
+  <meta name="description" content="Free Mac app to switch screen resolution and refresh rate from the menu bar. Preview a size first and save monitor setups as profiles. Open source.">
+  <link rel="canonical" href="https://viberes.app/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eceaf6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0d22" media="(prefers-color-scheme: dark)">
+  <!-- Appearance: apply the saved Light / Dark / System choice before first
+       paint. The page works without it (it then follows the system). -->
+  <script>
+    (function () {
+      var choice = null;
+      try { choice = localStorage.getItem("viberes-appearance"); } catch (e) {}
+      if (choice !== "light" && choice !== "dark") choice = "system";
+      var dark = choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      document.documentElement.setAttribute("data-appearance", choice);
+    })();
+  </script>
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VibeRes">
+  <meta property="og:title" content="Mac resolution switcher in your menu bar - VibeRes">
+  <meta property="og:description" content="Free Mac app to switch screen resolution and refresh rate from the menu bar. Preview a size first and save monitor setups as profiles. Open source.">
+  <meta property="og:url" content="https://viberes.app/">
+  <meta property="og:image" content="https://viberes.app/assets/og-viberes.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The VibeRes app icon and name, the headline Change resolution from the menu bar, and the VibeRes menu with the Work, Presentation and Code profiles above a Built-in Retina Display and an external monitor.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mac resolution switcher in your menu bar - VibeRes">
+  <meta name="twitter:description" content="Free Mac app to switch screen resolution and refresh rate from the menu bar. Preview a size first and save monitor setups as profiles. Open source.">
+  <meta name="twitter:image" content="https://viberes.app/assets/og-viberes.png">
+  <meta name="twitter:image:alt" content="The VibeRes app icon and name, the headline Change resolution from the menu bar, and the VibeRes menu with the Work, Presentation and Code profiles above a Built-in Retina Display and an external monitor.">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <!-- Only facts the README states. No version (it would go stale), no ratings. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "VibeRes",
+    "url": "https://viberes.app/",
+    "description": "A modern menu bar resolution switcher for macOS. See every connected display, preview a size before you pick it, and save your desk setups as profiles.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "macOS 26 Tahoe or later",
+    "image": "https://viberes.app/assets/icons/apple-touch-icon.png",
+    "screenshot": "https://viberes.app/assets/og-viberes.png",
+    "downloadUrl": "https://github.com/m-moravcik/VibeRes/releases/latest",
+    "installUrl": "https://github.com/m-moravcik/VibeRes#install",
+    "license": "https://github.com/m-moravcik/VibeRes/blob/main/LICENSE",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Michal Moravčík", "url": "https://github.com/m-moravcik" },
+    "publisher": { "@type": "Organization", "name": "Pexelo", "url": "https://www.pexelo.com/" },
+    "sameAs": ["https://github.com/m-moravcik/VibeRes"]
+  }
+  </script>
+  <link rel="stylesheet" href="styles.css?v=e1753307">
+  <script src="site.js?v=e1753307" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- The page's header is a macOS menu bar. The glyph on the right is the
+       real VibeRes menu bar icon, ported from VibeRes/UI/MenuBarIcon.swift. -->
+  <header class="menubar">
+    <nav class="menubar-inner" aria-label="Main">
+      <a class="menubar-app" href="#top">
+        <img src="assets/icons/icon-256.webp" width="20" height="20" alt="">
+        <span>VibeRes</span>
+      </a>
+      <ul class="menubar-menus">
+        <li class="hide-sm"><a href="#menu">Features</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/m-moravcik/VibeRes">GitHub</a></li>
+      </ul>
+      <div class="menubar-status">
+        <div class="appearance" data-appearance-control hidden>
+          <button type="button" class="status-glyph" id="appearance-button" aria-haspopup="menu" aria-expanded="false" aria-controls="appearance-menu" aria-label="Appearance">
+            <svg class="ap-icon ap-system" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
+            <svg class="ap-icon ap-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></g></svg>
+            <svg class="ap-icon ap-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z" fill="currentColor"/></svg>
+          </button>
+          <ul class="mac-menu" id="appearance-menu" role="menu" aria-label="Appearance" hidden>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="light" tabindex="-1">Light</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="dark" tabindex="-1">Dark</button></li>
+            <li role="none"><button type="button" role="menuitemradio" aria-checked="false" data-choice="system" tabindex="-1">System</button></li>
+          </ul>
+        </div>
+        <button type="button" class="status-glyph" id="glyph-button" aria-expanded="false" aria-controls="glyph-popover" aria-label="Open the VibeRes menu">
+          <svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true">
+            <g transform="translate(11 8) scale(.95) translate(-11 -8)">
+              <rect class="glyph-screen" x="3.2" y="1.6" width="15.6" height="10.2" rx="2.1"/>
+              <path class="glyph-stand" d="M10 12.2H12L12.7 14.4H9.3Z"/>
+              <rect class="glyph-window" x="5.4" y="3.8" width="6.6" height="4.4" rx="1"/>
+            </g>
+          </svg>
+        </button>
+        <span class="menubar-clock" aria-hidden="true" data-clock></span>
+        <div class="glyph-popover" id="glyph-popover" hidden>
+          <img class="only-light" src="assets/shots/menu-v2-light.webp" width="600" height="560" alt="The VibeRes menu: the Work, Presentation and Code profile pills, with Work active, above the cards for two example displays, a Built-in Retina Display at 1512 × 982, 120 Hz, and a 27-inch 4K Display at 2560 × 1440, 60 Hz"><img class="only-dark" src="assets/shots/menu-v2-dark.webp" width="600" height="560" alt="The VibeRes menu: the Work, Presentation and Code profile pills, with Work active, above the cards for two example displays, a Built-in Retina Display at 1512 × 982, 120 Hz, and a 27-inch 4K Display at 2560 × 1440, 60 Hz">
+          <p>The real VibeRes menu, rendered from the app on two example displays. <a href="#menu">See what each part does</a>.</p>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <img class="hero-icon" src="assets/icons/icon-512.webp" width="88" height="88" alt="VibeRes app icon">
+        <h1 id="hero-title">Change resolution from the menu bar.</h1>
+        <p class="lede">VibeRes is a modern menu bar resolution switcher for macOS. See every connected display, preview a size before you pick it, and save your desk setups as profiles.</p>
+      </div>
+
+      <div class="hero-actions">
+        <div class="copy-cmd">
+          <code id="brew-hero">brew install --cask <span class="nowrap">m-moravcik/viberes/viberes-app</span></code>
+          <button type="button" class="copy-btn" data-copy="brew-hero">Copy</button>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/m-moravcik/VibeRes/releases/latest">Download</a>
+        <p class="fine">Free and open source. Requires macOS 26 Tahoe or later.</p>
+      </div>
+
+      <figure class="device device-imac" aria-labelledby="hero-caption">
+        <div class="device-stage">
+        <div class="device-frame">
+          <div class="device-screen" data-demo>
+            <video class="only-light" src="assets/media/hero-resolution-v2.mp4" poster="assets/media/hero-resolution-v2-poster.webp" width="840" height="570" muted loop playsinline preload="none" controls aria-describedby="res-demo-desc"></video>
+            <video class="only-dark" src="assets/media/hero-resolution-v2-dark.mp4" poster="assets/media/hero-resolution-v2-dark-poster.webp" width="840" height="570" muted loop playsinline preload="none" controls aria-describedby="res-demo-desc"></video>
+          </div>
+          <img class="device-bezel" src="assets/devices/imac-m4-purple-1000.webp" srcset="assets/devices/imac-m4-purple-1000.webp 1000w, assets/devices/imac-m4-purple-2000.webp 2000w" sizes="(min-width: 912px) 880px, calc(100vw - 32px)" width="1000" height="851" alt="">
+        </div>
+        </div>
+        <div class="device-meta">
+          <figcaption id="hero-caption">The built-in display switched from 1512 × 982 to 1800 × 1169: everything gets smaller, so more fits.</figcaption>
+          <div data-demo-control></div>
+        </div>
+        <div class="before-after" aria-hidden="true">
+          <figure>
+            <img class="only-light" src="assets/media/switch-before-v2.webp" width="840" height="570" alt="" loading="lazy"><img class="only-dark" src="assets/media/switch-before-v2-dark.webp" width="840" height="570" alt="" loading="lazy">
+            <figcaption>Before: 1512 × 982</figcaption>
+          </figure>
+          <figure>
+            <img class="only-light" src="assets/media/switch-after-v2.webp" width="840" height="570" alt="" loading="lazy"><img class="only-dark" src="assets/media/switch-after-v2-dark.webp" width="840" height="570" alt="" loading="lazy">
+            <figcaption>After: 1800 × 1169</figcaption>
+          </figure>
+        </div>
+        <p class="visually-hidden" id="res-demo-desc">A demo desktop with VibeRes open on the built-in display's sizes. The pointer moves up the list with the hover preview of each size, clicks 1800 × 1169, the screen goes dark for a moment and comes back with more room, while the menu bar icon plays its switch animation, shown enlarged in a loupe at the top left. Then it switches back to 1512 × 982.</p>
+
+      </figure>
+
+    </section>
+
+    <section class="section" id="menu" aria-labelledby="menu-title">
+      <div class="wrap menu-tour">
+        <div class="tour-copy">
+          <h2 id="menu-title">Everything happens in one menu.</h2>
+          <p class="section-lede">Click the icon in the menu bar and every connected display is there, with what it is doing right now.</p>
+
+          <div class="tabs" role="tablist" aria-label="Parts of the VibeRes menu">
+            <button type="button" role="tab" id="tab-displays" aria-controls="panel-displays" aria-selected="true">Displays</button>
+            <button type="button" role="tab" id="tab-sizes" aria-controls="panel-sizes" aria-selected="false" tabindex="-1">Sizes</button>
+            <button type="button" role="tab" id="tab-save" aria-controls="panel-save" aria-selected="false" tabindex="-1">Save profile</button>
+          </div>
+
+          <div class="tab-texts">
+            <p class="tab-text" data-for="panel-displays">Your profiles sit on top, every display below with its current mode. The profile that matches what your displays are doing carries a checkmark. Click a card to see that display's sizes.</p>
+            <p class="tab-text" data-for="panel-sizes" hidden>Each size is one row, refresh rates sit beside it. Click a row for its highest rate, or pick a rate. A toggle switches between Scaled (HiDPI) and Native modes, and monitors with Adaptive Sync, FreeSync or ProMotion get a separate VRR chip.</p>
+            <p class="tab-text" data-for="panel-save" hidden>Save every display at once under a name. Choose which displays the profile covers, whether it matches any external monitor, and which display becomes main.</p>
+          </div>
+          <p class="demo-note">The clips are rendered from the app on two example displays, set up like a 14-inch MacBook Pro's built-in screen and a 27-inch 4K monitor.</p>
+        </div>
+
+        <figure class="tour-stage">
+          <div class="mini-menubar" aria-hidden="true">
+            <svg viewBox="0 0 22 16" width="22" height="16"><g transform="translate(11 8) scale(.95) translate(-11 -8)"><rect class="glyph-screen" x="3.2" y="1.6" width="15.6" height="10.2" rx="2.1"/><path class="glyph-stand" d="M10 12.2H12L12.7 14.4H9.3Z"/><rect class="glyph-window" x="5.4" y="3.8" width="6.6" height="4.4" rx="1"/></g></svg>
+          </div>
+          <div class="tour-popover">
+            <div class="tab-panel" role="tabpanel" id="panel-displays" aria-labelledby="tab-displays" data-demo>
+              <video class="only-light" src="assets/media/tab-displays-v3.mp4" poster="assets/media/tab-displays-v3-poster.webp" width="450" height="507" muted loop playsinline preload="none" controls aria-describedby="hero-demo-desc"></video>
+              <video class="only-dark" src="assets/media/tab-displays-v3-dark.mp4" poster="assets/media/tab-displays-v3-dark-poster.webp" width="450" height="507" muted loop playsinline preload="none" controls aria-describedby="hero-demo-desc"></video>
+            </div>
+            <div class="tab-panel" role="tabpanel" id="panel-sizes" aria-labelledby="tab-sizes" data-demo hidden>
+              <video class="only-light" src="assets/media/tab-sizes-v2.mp4" poster="assets/media/tab-sizes-v2-poster.webp" width="450" height="529" muted loop playsinline preload="none" controls aria-describedby="res-demo-desc"></video>
+              <video class="only-dark" src="assets/media/tab-sizes-v2-dark.mp4" poster="assets/media/tab-sizes-v2-dark-poster.webp" width="450" height="529" muted loop playsinline preload="none" controls aria-describedby="res-demo-desc"></video>
+            </div>
+            <div class="tab-panel" role="tabpanel" id="panel-save" aria-labelledby="tab-save" data-demo hidden>
+              <video class="only-light" src="assets/media/tab-save-v2.mp4" poster="assets/media/tab-save-v2-poster.webp" width="450" height="685" muted loop playsinline preload="none" controls aria-describedby="save-demo-desc"></video>
+              <video class="only-dark" src="assets/media/tab-save-v2-dark.mp4" poster="assets/media/tab-save-v2-dark-poster.webp" width="450" height="685" muted loop playsinline preload="none" controls aria-describedby="save-demo-desc"></video>
+            </div>
+          </div>
+          <div class="tour-control" data-demo-control></div>
+        </figure>
+      </div>
+      <p class="visually-hidden" id="save-demo-desc">The VibeRes popover with two saved profiles, Presentation and Code. The pointer clicks + Save and the save form takes the place of the pills. The name Desk is typed over the suggested one and the pointer clicks Save. The form closes and Desk joins the pills with a checkmark, because it matches the displays as they are.</p>
+      <p class="visually-hidden" id="hero-demo-desc">A demo desktop with the VibeRes popover open under the menu bar and the Desk profile active. The pointer clicks the Presentation pill and the screens go dark for a moment. A note drops in under the pills, the 27-inch 4K Display card rolls from 2560 × 1440 to 2304 × 1296 and glows, the MAIN badge moves to the 27-inch 4K Display, and the Presentation checkmark bounces while the menu bar icon, enlarged in a loupe at the top left, plays its switch animation. Then the pointer clicks Desk and everything goes back.</p>
+    </section>
+
+    <section class="section" id="profiles" aria-labelledby="profiles-title">
+      <div class="wrap">
+        <h2 id="profiles-title" class="center">Profiles remember your whole desk.</h2>
+        <p class="section-lede center">A profile is every display at its saved size, under one name. Switch with one click, or with ⌘1 to ⌘9 while the menu is open.</p>
+        <figure class="device device-mbp" aria-labelledby="mbp-caption">
+          <div class="device-stage">
+          <div class="device-frame">
+            <div class="device-screen" data-demo>
+              <video class="only-light" src="assets/media/hero-v3.mp4" poster="assets/media/hero-v3-poster.webp" width="720" height="485" muted loop playsinline preload="none" controls aria-describedby="hero-demo-desc"></video>
+              <video class="only-dark" src="assets/media/hero-v3-dark.mp4" poster="assets/media/hero-v3-dark-poster.webp" width="720" height="485" muted loop playsinline preload="none" controls aria-describedby="hero-demo-desc"></video>
+            </div>
+            <img class="device-bezel only-light" src="assets/devices/macbook-pro-m5-14-silver-1000.webp" srcset="assets/devices/macbook-pro-m5-14-silver-1000.webp 1000w, assets/devices/macbook-pro-m5-14-silver-2000.webp 2000w" sizes="(min-width: 892px) 860px, calc(100vw - 32px)" width="1000" height="658" alt="" loading="lazy">
+            <img class="device-bezel only-dark" src="assets/devices/macbook-pro-m5-14-space-black-1000.webp" srcset="assets/devices/macbook-pro-m5-14-space-black-1000.webp 1000w, assets/devices/macbook-pro-m5-14-space-black-2000.webp 2000w" sizes="(min-width: 892px) 860px, calc(100vw - 32px)" width="1000" height="658" alt="" loading="lazy">
+          </div>
+          </div>
+          <div class="device-meta">
+            <figcaption id="mbp-caption">Clicking a saved profile switches both displays at once.</figcaption>
+            <div data-demo-control></div>
+          </div>
+        </figure>
+        <dl class="facts">
+          <div>
+            <dt>At the desk or on the road</dt>
+            <dd>Lock a profile to a specific monitor, or let it match any external monitor, so a Presentation profile works with whatever projector the room has.</dd>
+          </div>
+          <div>
+            <dt>Plug in, done</dt>
+            <dd>When a monitor connects or disconnects, the profile that exactly matches your displays applies itself.</dd>
+          </div>
+          <div>
+            <dt>The menu bar where you want it</dt>
+            <dd>A profile can choose which display becomes main. For a one-off change, Make main display moves the menu bar there.</dd>
+          </div>
+          <div>
+            <dt>Never stranded</dt>
+            <dd>Revert undoes the last change, one display or a whole profile. Set a Revert shortcut in Settings and it works from any app. With Confirm resolution changes on, a change undoes itself after 12 seconds unless you keep it.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="automation" aria-labelledby="automation-title">
+      <div class="wrap automation-grid">
+        <div class="prose">
+          <h2 id="automation-title">Script it, or ask Siri.</h2>
+          <p>The <code>viberes</code> command runs the same code as the app, with the same profiles. It exits 0 on full success, 2 when something fell back or was skipped, and 1 on an error, so it drops straight into shell scripts.</p>
+          <p>Set Display Resolution and Get Current Resolution appear in Shortcuts, Spotlight and Siri. Give a Shortcut a global hotkey, or run it from Stream Deck, BetterTouchTool or Loupedeck.</p>
+        </div>
+        <div class="window terminal" role="group" aria-label="Command-line examples">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><b>Terminal</b></div>
+<pre><code><span class="prompt">$</span> viberes set "Built-in" 1800x1169@120
+<span class="prompt">$</span> viberes set LG 2560x1440-native
+<span class="prompt">$</span> viberes profile save Code --only Built-in
+<span class="prompt">$</span> viberes profile apply Presentation
+<span class="dim"># applied profile "Presentation"</span>
+<span class="dim">  ✓ Built-in Retina Display → 1280×800 @60Hz</span>
+<span class="dim">  ~ LG UltraFine: wanted 1920×1080 @60Hz,</span>
+<span class="dim">    used 1920×1080 @60Hz (closest available)</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="wrap">
+        <div class="window about">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="about-body">
+            <img src="assets/icons/icon-512.webp" width="96" height="96" alt="" loading="lazy">
+            <h2 id="about-title">About VibeRes</h2>
+            <p class="about-sub">A modern menu bar resolution switcher for macOS.</p>
+            <dl class="about-rows">
+              <div><dt>Requires</dt><dd>macOS 26 Tahoe or later</dd></div>
+              <div><dt>Runs on</dt><dd>Apple silicon and Intel Macs, as one universal app built in SwiftUI</dd></div>
+              <div><dt>Languages</dt><dd>English, Slovak, Czech, German, Spanish and French</dd></div>
+              <div><dt>Privacy</dt><dd>No telemetry, no analytics, no account. The one request it makes by itself is the update check, and you can turn it off.</dd></div>
+              <div><dt>Signing</dt><dd>Developer ID signed, notarized and stapled</dd></div>
+              <div><dt>License</dt><dd>MIT. Inspired by EasyRes by Chris Miles.</dd></div>
+            </dl>
+            <p class="about-links">
+              <a href="https://github.com/m-moravcik/VibeRes">Source code</a>
+              <a href="https://github.com/m-moravcik/VibeRes/blob/main/CHANGELOG.md">Changelog</a>
+              <a href="https://github.com/m-moravcik/VibeRes/issues">Report an issue</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section install-section" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <h2 id="install-title" class="center">Install in one line.</h2>
+        <div class="window terminal install-terminal">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><b>Terminal</b></div>
+          <div class="install-body">
+            <p class="install-label" id="label-app">The menu bar app</p>
+            <div class="copy-cmd copy-cmd-dark">
+              <code id="brew-app"><span class="prompt" aria-hidden="true">$ </span>brew install --cask <span class="nowrap">m-moravcik/viberes/viberes-app</span></code>
+              <button type="button" class="copy-btn" data-copy="brew-app" aria-describedby="label-app">Copy</button>
+            </div>
+            <p class="install-label" id="label-cli">The command-line companion</p>
+            <div class="copy-cmd copy-cmd-dark">
+              <code id="brew-cli"><span class="prompt" aria-hidden="true">$ </span>brew install <span class="nowrap">m-moravcik/viberes/viberes</span></code>
+              <button type="button" class="copy-btn" data-copy="brew-cli" aria-describedby="label-cli">Copy</button>
+            </div>
+            <p class="install-note">Upgrade later with <code>brew upgrade</code>. The formula and cask live in <a href="https://github.com/m-moravcik/homebrew-viberes">m-moravcik/homebrew-viberes</a>.</p>
+          </div>
+        </div>
+        <div class="download-alt">
+          <p>No Homebrew? Download <code>VibeRes-*.zip</code> from GitHub Releases and unzip it into <code>/Applications</code>. That copy updates itself.</p>
+          <a class="btn btn-primary" href="https://github.com/m-moravcik/VibeRes/releases/latest">Download</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <h2 class="dock-title" id="dock-title">More apps by the author</h2>
+      <!-- One list item per app: its link (icon and name) and its description,
+           so a phone shows each app as one unit and a screen reader reads them
+           in that order. Wider screens lay the icons out as a Dock with the
+           descriptions under it (styles.css, "Footer Dock"). -->
+      <ul class="dock" aria-labelledby="dock-title">
+        <li class="dock-app">
+          <a class="dock-item" href="https://github.com/m-moravcik/eject-guard" aria-describedby="desc-eject">
+            <img src="assets/apps/eject-guard-256.webp" width="72" height="72" alt="">
+            <span class="dock-tip">Eject Guard</span>
+          </a>
+          <p class="dock-note"><strong aria-hidden="true">Eject Guard</strong> <span id="desc-eject">Ejects your external disks before a meeting starts, so a mounted disk is never unplugged live.</span></p>
+        </li>
+        <li class="dock-app">
+          <a class="dock-item" href="https://github.com/m-moravcik/ClipShot" aria-describedby="desc-clipshot">
+            <img src="assets/apps/clipshot-256.webp" width="72" height="72" alt="">
+            <span class="dock-tip">ClipShot</span>
+          </a>
+          <p class="dock-note"><strong aria-hidden="true">ClipShot</strong> <span id="desc-clipshot">Puts every macOS screenshot on the clipboard the moment you take it. The file is saved too.</span></p>
+        </li>
+      </ul>
+      <p class="credits">Built by <a href="https://github.com/m-moravcik">Michal Moravčík</a>. Released under the <a href="https://github.com/m-moravcik/VibeRes/blob/main/LICENSE">MIT License</a>.
+        <!-- The pexelo wordmark is inline, so it loads nothing. No UTM tags:
+             this site does no tracking. -->
+        <a class="pexelo-credit" href="https://www.pexelo.com/" target="_blank" rel="noopener"><span>Web by <svg viewBox="32 -758 2964 987" role="img" aria-label="pexelo"><path d="M495 -265C495 -156 406 -67 297 -67C189 -67 100 -156 100 -265C100 -374 189 -463 297 -463C406 -463 495 -374 495 -265ZM563 -265C563 -411 444 -530 297 -530C151 -530 32 -411 32 -265V193C32 217 49 229 66 229C83 229 100 217 100 193V-88C148 -34 219 0 297 0C444 0 563 -119 563 -265Z M697 -294C710 -393 793 -467 894 -467C949 -467 998 -445 1034 -409C1064 -378 1084 -339 1090 -294ZM1160 -265V-269C1160 -339 1131 -406 1082 -456C1034 -505 968 -535 894 -535C745 -535 627 -413 627 -265C627 -117 749 4 897 4C935 4 971 -3 1003 -17C1037 -32 1068 -53 1093 -79C1100 -88 1104 -96 1104 -105C1104 -123 1088 -138 1070 -138C1061 -138 1052 -135 1044 -126C1025 -106 1002 -90 977 -79C952 -69 925 -63 897 -63C801 -63 717 -132 698 -226H1126C1143 -226 1160 -243 1160 -260Z M1663 -31C1663 -38 1661 -46 1655 -54L1486 -272L1644 -476C1650 -484 1653 -492 1653 -499C1653 -518 1637 -532 1619 -532C1609 -532 1599 -528 1591 -517L1444 -327L1296 -517C1288 -528 1278 -532 1268 -532C1250 -532 1234 -518 1234 -499C1234 -492 1237 -484 1243 -476L1401 -272L1233 -54C1227 -46 1224 -38 1224 -31C1224 -13 1240 1 1258 1C1268 1 1278 -2 1286 -13L1444 -217L1601 -13C1610 -2 1620 1 1629 1C1647 1 1663 -13 1663 -31Z M1797 -294C1810 -393 1893 -467 1994 -467C2049 -467 2098 -445 2134 -409C2164 -378 2184 -339 2190 -294ZM2260 -265V-269C2260 -339 2231 -406 2182 -456C2134 -505 2068 -535 1994 -535C1845 -535 1727 -413 1727 -265C1727 -117 1849 4 1997 4C2035 4 2071 -3 2103 -17C2137 -32 2168 -53 2193 -79C2200 -88 2204 -96 2204 -105C2204 -123 2188 -138 2170 -138C2161 -138 2152 -135 2144 -126C2125 -106 2102 -90 2077 -79C2052 -69 2025 -63 1997 -63C1901 -63 1817 -132 1798 -226H2226C2243 -226 2260 -243 2260 -260Z M2392 -722C2392 -746 2375 -758 2358 -758C2341 -758 2324 -746 2324 -722V-34C2324 -9 2341 2 2358 2C2375 2 2392 -9 2392 -34Z M2928 -265C2928 -154 2837 -63 2726 -63C2615 -63 2524 -154 2524 -265C2524 -376 2615 -467 2726 -467C2837 -467 2928 -376 2928 -265ZM2996 -265C2996 -414 2874 -535 2726 -535C2578 -535 2456 -414 2456 -265C2456 -117 2578 4 2726 4C2874 4 2996 -117 2996 -265Z"/></svg></span></a></p>
+      <p class="trademarks">iMac and MacBook Pro are trademarks of Apple Inc., registered in the U.S. and other countries and regions. VibeRes is an independent app and is not affiliated with Apple.</p>
+    </div>
+  </footer>
+</body>
+</html>

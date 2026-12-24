@@ -78,3 +78,7 @@ build-dd-loc/
 # Xcode derived data kept next to the checkout
 .build-dd/
 docs/superpowers/
+
+# Apple's product bezels for the website. Apple's licence does not let them be
+# redistributed on their own, so each deployer makes them (website/README.md).
+website/assets/devices/

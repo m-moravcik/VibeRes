@@ -47,7 +47,8 @@ enum ProfileDemo {
 
     static let fps = 30.0
     /// Render scale; the script downsamples to the GIF and MP4 widths.
-    static let renderScale: CGFloat = 3
+    /// `VIBERES_DEMO_SCALE` overrides it.
+    static let renderScale = DemoScale.value(default: 3)
     /// The stage's width in points: the top-right corner of the built-in
     /// display. The height follows the popover.
     static let stageWidth: CGFloat = 600
@@ -100,23 +101,52 @@ enum ProfileDemo {
         // Every take's `DisplayStore` registered a reconfiguration callback
         // that does not retain it, so none is released before the process
         // exits.
+        //
+        // The popover runs in real time, and a capture while a row fades or
+        // a card moves can take several frames at 3x, so one take samples
+        // some frames late. The same scripted take is played again until
+        // every frame has a sample taken on time (within half a frame):
+        // each later take starts no capture shortly before the frames still
+        // missing, so it is free right when they are due. The takes are
+        // interchangeable: their clicks land on the script's time (checked;
+        // a take's samples after a late click are not used) and the app's
+        // animations run on the clock from there.
         var takes: [Take] = []
+        let frameCount = Int((Script.loop * fps).rounded()) + 1
         for scheme in [ColorScheme.light, .dark] {
-            // A take whose samples came late is played again: the popover
-            // runs in real time, and a hiccup would show as a stutter.
-            var recorded: Recording?
-            for attempt in 1...3 where recorded == nil {
+            let name = scheme == .dark ? "dark" : "light"
+            var best: [Int: Sample] = [:]
+            var pills: (a: CGPoint, b: CGPoint)?
+            var played = 0
+            for attempt in 1...maxTakes {
+                let missing = Set((0..<frameCount).filter { (best[$0]?.lateness ?? .infinity) > 0.5 / fps })
+                if attempt > 1 && missing.isEmpty { break }
                 world.reset()
                 let take = Take(scheme: scheme, world: world, scratch: scratch,
-                                samples: samples.appendingPathComponent("\(scheme == .dark ? "dark" : "light")-\(attempt)"),
+                                samples: samples.appendingPathComponent("\(name)-\(attempt)"),
                                 preferences: preferences, names: names)
                 takes.append(take)
-                recorded = take.record()
+                let recording = take.record(targets: attempt == 1 ? [] : missing)
+                if let pills, pills.a != recording.a || pills.b != recording.b {
+                    fail("the pills moved between takes: \(pills) and \((recording.a, recording.b))")
+                }
+                pills = (recording.a, recording.b)
+                played += 1
+                for sample in recording.samples where sample.time + Script.loop < recording.validUntil {
+                    if sample.lateness < (best[sample.frame]?.lateness ?? .infinity) { best[sample.frame] = sample }
+                }
             }
-            guard let recorded else { fail("three takes in a row had samples more than half a frame late") }
+            let late = (0..<frameCount).filter { (best[$0]?.lateness ?? .infinity) > 0.5 / fps }
+            print("\(name): \(played) takes, \(late.count) of \(frameCount) frames without a sample on time")
+            guard late.isEmpty, let pills else {
+                fail("\(played) takes left frames \(late.prefix(12)) without a sample on time")
+            }
+            let recorded = Recording(samples: (0..<frameCount).compactMap { best[$0] }, a: pills.a, b: pills.b,
+                                     validUntil: .infinity)
             let dir = output.appendingPathComponent(scheme == .dark ? "frames-dark" : "frames-light", isDirectory: true)
-            compose(recorded, scheme: scheme, into: dir)
-            print("wrote \(dir.path)")
+            let popoverDir = output.appendingPathComponent(scheme == .dark ? "popover-dark" : "popover-light", isDirectory: true)
+            compose(recorded, scheme: scheme, into: dir, popoverInto: popoverDir)
+            print("wrote \(dir.path) and \(popoverDir.path)")
         }
         removeScratch()
         withExtendedLifetime(takes) { exit(0) }
@@ -292,10 +322,15 @@ enum ProfileDemo {
     // MARK: Take
 
     /// One captured frame of the popover, at a loop time.
+    static let maxTakes = 24
+
     struct Sample {
+        let frame: Int
         let time: Double
         let url: URL
         let iconPhase: Double?
+        /// How long after the frame was due it was taken.
+        let lateness: Double
     }
 
     struct Recording {
@@ -303,6 +338,9 @@ enum ProfileDemo {
         /// Pill A's and B's point, in popover points from the top left.
         let a: CGPoint
         let b: CGPoint
+        /// The take's time of its first click that fired late: from there
+        /// on its timeline is not the script's.
+        let validUntil: Double
     }
 
     /// One appearance: fresh stores on the shared demo display list, the
@@ -360,10 +398,7 @@ enum ProfileDemo {
             hosting.appearance = appearance
             // The canvas is fixed; the window must not follow the content.
             hosting.sizingOptions = []
-            window = NSWindow(
-                contentRect: NSRect(origin: CGPoint(x: -20_000, y: -20_000), size: canvas),
-                styleMask: [.borderless], backing: .buffered, defer: false
-            )
+            window = DemoRenderWindow(size: canvas, renderScale: ProfileDemo.renderScale)
             window.appearance = appearance
             window.isReleasedWhenClosed = false
             window.backgroundColor = .clear
@@ -433,10 +468,22 @@ enum ProfileDemo {
             Thread.sleep(forTimeInterval: max(0, until - now))
         }
 
-        /// Plays the take and returns its samples, or nil when one came so
-        /// late that the loop would stutter. Frames due while the main thread
-        /// is blocked for the blank do not count: they show the frozen popover.
-        func record() -> Recording? {
+        /// When the captures started and how long they took, for the guard
+        /// before each click: a capture does not start when it would still
+        /// run as a click comes due. What a capture costs changes within a
+        /// quarter of a second, so only the captures that recent count.
+        private var costs: [(start: Double, cost: Double)] = []
+        private func clickGuard(at t: Double) -> Double {
+            let recent = costs.filter { $0.start > t - 0.25 }.map(\.cost)
+            return 1.3 * (recent.max() ?? 0.04) + 0.003
+        }
+
+        /// Plays the take and returns its samples with how late each was
+        /// taken. Frames due while the main thread is blocked for the blank
+        /// show the frozen popover, on time by definition. With `targets`,
+        /// the frames an earlier take sampled late, the take starts no
+        /// capture in the quarter second before each of them.
+        func record(targets: Set<Int>) -> Recording {
             try? FileManager.default.createDirectory(at: samplesDir, withIntermediateDirectories: true)
             window.orderFrontRegardless()
             for _ in 0..<4 {
@@ -465,13 +512,19 @@ enum ProfileDemo {
             let frameCount = Int((loop * ProfileDemo.fps).rounded())
             var samples: [Sample] = []
             var nextFrame = 0
-            var lateness: [Double] = []
             var done = false
+            var validUntil = Double.infinity
+            let events = Script.events(loops: 2)
+            let targetTimes = targets.map { loop + Double($0) / ProfileDemo.fps }
 
             start = ProcessInfo.processInfo.systemUptime
-            for event in Script.events(loops: 2) {
+            for event in events {
                 let timer = Timer(fire: Date().addingTimeInterval(event.time), interval: 0, repeats: false) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.send(event, a: a, b: b) }
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if self.now - event.time > 0.010 { validUntil = min(validUntil, event.time) }
+                        self.send(event, a: a, b: b)
+                    }
                 }
                 RunLoop.main.add(timer, forMode: .common)
             }
@@ -481,17 +534,28 @@ enum ProfileDemo {
                     let due = loop + Double(nextFrame) / ProfileDemo.fps
                     let t = self.now
                     guard t >= due else { return }
+                    let frame = nextFrame
                     let time = due - loop
                     if let frozen = self.blocked.first(where: { ($0.from..<$0.until).contains(due) }) {
                         // Due while the main thread was blocked: the frozen
                         // popover, under the scenery's blank.
-                        samples.append(Sample(time: time, url: frozen.url, iconPhase: frozen.iconPhase))
+                        samples.append(Sample(frame: frame, time: time, url: frozen.url, iconPhase: frozen.iconPhase, lateness: 0))
+                        nextFrame += 1
                     } else {
-                        lateness.append(t - due)
-                        let shot = self.capture(to: self.samplesDir.appendingPathComponent(String(format: "sample_%04d.png", nextFrame)))
-                        samples.append(Sample(time: time, url: shot.url, iconPhase: shot.iconPhase))
+                        let isTarget = targets.contains(frame)
+                        // Keep free for a missing frame due soon, and for a
+                        // click due before this capture would end; a missing
+                        // frame itself is captured regardless.
+                        if !isTarget {
+                            if targetTimes.contains(where: { $0 > t && $0 - t < 0.25 }) { nextFrame += 1; return }
+                            if events.contains(where: { $0.time > t && $0.time - t < self.clickGuard(at: t) }) { return }
+                        }
+                        let shot = self.capture(to: self.samplesDir.appendingPathComponent(String(format: "sample_%04d.png", frame)))
+                        samples.append(Sample(frame: frame, time: time, url: shot.url, iconPhase: shot.iconPhase, lateness: t - due))
+                        self.costs.append((start: t, cost: self.now - t))
+                        // The next frame due after this one, skipping any it ran past.
+                        nextFrame = max(frame + 1, Int(((self.now - loop) * ProfileDemo.fps).rounded(.down)))
                     }
-                    nextFrame += 1
                     if nextFrame > frameCount { done = true }
                 }
             }
@@ -506,15 +570,7 @@ enum ProfileDemo {
             if let problem = displays.lastError ?? profiles.lastError {
                 ProfileDemo.fail("the popover showed a problem during the take: \(problem.englishDescription)")
             }
-            let sorted = lateness.sorted()
-            print(String(format: "%@: %d samples, sampled late by %.1f ms median, %.1f ms worst",
-                         scheme == .dark ? "dark" : "light", samples.count,
-                         1000 * sorted[sorted.count / 2], 1000 * (sorted.last ?? 0)))
-            if (sorted.last ?? 0) > 0.5 / ProfileDemo.fps {
-                print("a sample came more than half a frame late; playing the take again")
-                return nil
-            }
-            return Recording(samples: samples, a: a, b: b)
+            return Recording(samples: samples, a: a, b: b, validUntil: validUntil)
         }
 
         /// Draws the popover as it is right now and queues the PNG.
@@ -612,9 +668,12 @@ enum ProfileDemo {
     // MARK: Compose
 
     /// Puts each sample on the stage and writes the frames.
-    private static func compose(_ recording: Recording, scheme: ColorScheme, into dir: URL) {
+    /// The loop on its stage, and the popover alone with the pointer and
+    /// the blank (for the website's menu tour, which draws its own menu bar).
+    private static func compose(_ recording: Recording, scheme: ColorScheme, into dir: URL, popoverInto popoverDir: URL) {
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: popoverDir, withIntermediateDirectories: true)
         } catch {
             fail("\(error)")
         }
@@ -647,6 +706,18 @@ enum ProfileDemo {
             renderer.scale = renderScale
             guard let image = renderer.cgImage else { fail("render failed") }
             writePNG(image, to: dir.appendingPathComponent(String(format: "frame_%04d.png", index)))
+
+            let alone = ImageRenderer(content: PopoverAlone(
+                popover: popovers[index],
+                pointer: Script.pointer(at: t, a: recording.a, b: recording.b),
+                pointerScale: Script.pointerScale(at: t),
+                darkness: Script.darkness(at: t),
+                scheme: scheme,
+                size: CGSize(width: popovers[index].size.width, height: tallest)
+            ))
+            alone.scale = renderScale
+            guard let aloneImage = alone.cgImage else { fail("render failed") }
+            writePNG(aloneImage, to: popoverDir.appendingPathComponent(String(format: "frame_%04d.png", index)))
         }
     }
 
@@ -743,6 +814,34 @@ private func writePNG(_ image: CGImage, to url: URL) {
 }
 
 // MARK: - Stage
+
+/// The popover's content alone, with the pointer and the blank over it: what
+/// the website's menu tour shows in its Displays tab.
+private struct PopoverAlone: View {
+    let popover: NSImage
+    let pointer: CGPoint
+    let pointerScale: Double
+    let darkness: Double
+    let scheme: ColorScheme
+    let size: CGSize
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Below a popover shorter than the tallest one: its own resting
+            // colour, as in the take.
+            (scheme == .dark ? Color(red: 0.16, green: 0.16, blue: 0.17) : Color(red: 0.95, green: 0.95, blue: 0.96))
+            Image(nsImage: popover)
+                .interpolation(.high)
+                .frame(width: popover.size.width, height: popover.size.height)
+            DemoPointer(scale: pointerScale)
+                .offset(x: pointer.x, y: pointer.y)
+            Color.black.opacity(darkness)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+        .environment(\.colorScheme, scheme)
+    }
+}
 
 /// The top-right corner of the built-in display with the popover open under
 /// the menu bar, and the loupe on the icon. The screen keeps its size: the

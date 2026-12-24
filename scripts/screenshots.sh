@@ -4,6 +4,7 @@
 #
 #   scripts/screenshots.sh        # English, into build/screenshots/en
 #   scripts/screenshots.sh sk     # Slovak, for the Pexelo portfolio
+#   VIBERES_SCREENSHOT_SCALE=4 scripts/screenshots.sh   # popover panels at 4x
 #
 # Writes root, detail, save, revert, notes (the outcome note's three tones),
 # countdown (the Keep row with its draining bar part way),
