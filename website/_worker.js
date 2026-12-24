@@ -1,0 +1,75 @@
+// Cloudflare Pages advanced mode: every request passes through here, then
+// to the static files (env.ASSETS). Pages does not serve this file itself.
+//
+// - www.viberes.app answers with a permanent redirect to the apex, keeping
+//   the path and query. It is done here, so the site needs no zone rule.
+// - Byte ranges: Pages answers a Range request with the whole file and
+//   status 200. Safari, and iOS above all, asks for video in ranges and may
+//   refuse to play otherwise, so ranges are cut here.
+// - *.pages.dev stays reachable but asks search engines not to index it, so
+//   it does not compete with https://viberes.app/.
+
+const APEX = "viberes.app";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.hostname === "www." + APEX) {
+      url.protocol = "https:";
+      url.hostname = APEX;
+      url.port = "";
+      return Response.redirect(url.toString(), 301);
+    }
+
+    let response = await env.ASSETS.fetch(request);
+
+    const range = request.headers.get("Range");
+    if (range && request.method === "GET" && response.status === 200 && !response.headers.has("Content-Encoding")) {
+      response = await withRange(request, response, range);
+    } else if (response.status === 200 && !response.headers.has("Content-Encoding")) {
+      response = new Response(response.body, response);
+      response.headers.set("Accept-Ranges", "bytes");
+    }
+
+    if (url.hostname.endsWith(".pages.dev")) {
+      response = new Response(response.body, response);
+      response.headers.set("X-Robots-Tag", "noindex");
+    }
+    return response;
+  },
+};
+
+// One range, "bytes=a-b", "bytes=a-" or "bytes=-n". Anything else (several
+// ranges, a stale If-Range) gets the whole file, which is always allowed.
+async function withRange(request, response, header) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  const ifRange = request.headers.get("If-Range");
+  if (!match || (match[1] === "" && match[2] === "") ||
+      (ifRange && ifRange !== response.headers.get("ETag"))) {
+    return response;
+  }
+
+  const body = await response.arrayBuffer();
+  const size = body.byteLength;
+  let start;
+  let end;
+  if (match[1] === "") {
+    start = Math.max(0, size - Number(match[2]));
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set("Accept-Ranges", "bytes");
+  if (start >= size || start > end) {
+    headers.set("Content-Range", "bytes */" + size);
+    headers.delete("Content-Length");
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+  headers.set("Content-Length", String(end - start + 1));
+  return new Response(body.slice(start, end + 1), { status: 206, headers });
+}

@@ -55,7 +55,8 @@ enum MotionDemo {
     /// corner of the built-in display.
     static let stage = CGSize(width: 560, height: 380)
     /// Render scale; the script downsamples to the GIF width with lanczos.
-    static let renderScale: CGFloat = 3
+    /// `VIBERES_DEMO_SCALE` overrides it.
+    static let renderScale = DemoScale.value(default: 3)
 
     // MARK: Run
 
@@ -278,10 +279,7 @@ enum MotionDemo {
                         : Color(red: 0.95, green: 0.95, blue: 0.96))
             .environment(\.colorScheme, scheme))
         hosting.appearance = appearance
-        let window = NSWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 300),
-            styleMask: [.borderless], backing: .buffered, defer: false
-        )
+        let window = DemoRenderWindow(size: CGSize(width: 300, height: 300), renderScale: renderScale)
         window.appearance = appearance
         window.isReleasedWhenClosed = false
         window.contentView = hosting

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found - VibeRes</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eceaf6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0d22" media="(prefers-color-scheme: dark)">
+  <!-- Served by Cloudflare Pages for any missing path, so every URL here is
+       absolute. Without this file Pages answers a missing path with the home
+       page and status 200. -->
+  <script>
+    (function () {
+      var choice = null;
+      try { choice = localStorage.getItem("viberes-appearance"); } catch (e) {}
+      if (choice !== "light" && choice !== "dark") choice = "system";
+      var media = window.matchMedia("(prefers-color-scheme: dark)");
+      function apply() {
+        var dark = choice === "dark" || (choice === "system" && media.matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      }
+      document.documentElement.setAttribute("data-appearance", choice);
+      apply();
+      media.addEventListener("change", apply);
+    })();
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css?v=e1753307">
+</head>
+<body>
+  <main class="section">
+    <div class="wrap center">
+      <h1>Page not found.</h1>
+      <p class="section-lede center">There is nothing at this address.</p>
+      <p><a class="btn btn-primary" href="/">Go to VibeRes</a></p>
+    </div>
+  </main>
+</body>
+</html>

@@ -10,6 +10,7 @@
 #   poster.jpg    the first frame, at the MP4's size
 #   contact.png   eight key frames, to review before publishing
 #   frames-light/ frames-dark/   the 3x PNG frames
+#   popover-light/ popover-dark/ the popover alone, for the website's menu tour
 #
 # The display cards are this Mac's displays, and the loop needs two: the
 # built-in (lid open, screen awake) and an external. Nothing is switched: the
@@ -54,6 +55,7 @@ trap cleanup EXIT
 # Stale frames from an earlier take would end up in the loop.
 for scheme in light dark; do
     trash "$OUT/frames-$scheme"
+    trash "$OUT/popover-$scheme"
 done
 
 # The frames come from the popover while it animates, so the built-in display

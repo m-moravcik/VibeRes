@@ -1,0 +1,18 @@
+# VibeRes
+
+> VibeRes is a free, open-source (MIT) menu bar resolution switcher for macOS 26 Tahoe or later. It shows every connected display, previews a size before you pick it, and saves desk setups as profiles. Built in SwiftUI as one universal app for Apple silicon and Intel Macs.
+
+- Profiles: every display at its saved size under one name; switch with one click or with ⌘1 to ⌘9 while the menu is open. A profile can match any external monitor and choose which display becomes main. When a monitor connects or disconnects, the profile that exactly matches the displays applies itself.
+- Sizes: one row per size with refresh rates beside it, a Scaled (HiDPI) / Native toggle, and a VRR chip for Adaptive Sync, FreeSync or ProMotion monitors. Hovering a size previews it at scale; optional Live preview uses one still per display view that never leaves the Mac.
+- Safety: Revert undoes the last change, from the menu or from any app with a Revert shortcut set in Settings; with Confirm resolution changes on, a change undoes itself after 12 seconds unless kept.
+- Automation: a `viberes` command-line companion (exit 0 success, 2 partial, 1 error) and Shortcuts actions (Set Display Resolution, Get Current Resolution) in Shortcuts, Spotlight and Siri.
+- Privacy: no telemetry, no analytics, no account; the only request it makes by itself is the update check, which can be turned off.
+- Languages: English, Slovak, Czech, German, Spanish and French.
+
+## Links
+
+- [Website](https://viberes.app/)
+- [Source code and README](https://github.com/m-moravcik/VibeRes)
+- [Latest release](https://github.com/m-moravcik/VibeRes/releases/latest)
+- [Changelog](https://github.com/m-moravcik/VibeRes/blob/main/CHANGELOG.md)
+- Install with Homebrew: `brew install --cask m-moravcik/viberes/viberes-app` (app) and `brew install m-moravcik/viberes/viberes` (CLI)

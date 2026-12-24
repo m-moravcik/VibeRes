@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- Source of website/assets/og-viberes.png: open over HTTP from the repo root
+     (python3 -m http.server, then /docs/og-image.html), screenshot at
+     1200 x 630 and 1x, save as RGB PNG (ffmpeg -pix_fmt rgb24). -->
+<style>
+  html, body { margin: 0; }
+  body {
+    width: 1200px; height: 630px; overflow: hidden; position: relative;
+    background: radial-gradient(90% 120% at 15% 10%, #f6f4fd 0%, #eceaf6 55%, #e3e0f2 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+    color: #17142e;
+  }
+  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 34px; }
+  .brand img { width: 112px; height: 112px; }
+  .brand span { font-size: 84px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+  h1 { margin: 0; font-size: 52px; font-weight: 750; letter-spacing: -0.035em; line-height: 1.04; }
+  p { margin: 26px 0 0; font-size: 26px; color: #4e4a66; letter-spacing: -0.01em; }
+  .stage {
+    position: absolute; right: 48px; top: 48px; bottom: 48px; width: 560px;
+    border-radius: 32px; border: 1px solid #8173bb;
+    background: radial-gradient(120% 95% at 50% 25%, #a99ddb 0%, #8b7dc4 100%);
+    overflow: hidden;
+  }
+  .stage img {
+    position: absolute; left: 40px; top: 56px; width: 480px; height: 421px;
+    border-radius: 16px;
+    box-shadow: 0 2px 4px rgb(23 20 46 / 10%), 0 30px 60px -20px rgb(40 30 110 / 55%);
+  }
+</style></head>
+<body>
+  <div class="text">
+    <div class="brand"><img src="../website/assets/icons/icon-512.png" alt=""><span>VibeRes</span></div>
+    <h1>Change resolution from the menu bar.</h1>
+    <p>Free and open source for macOS</p>
+  </div>
+  <div class="stage"><img src="screenshots/root-v3-light.png" alt=""></div>
+</body></html>

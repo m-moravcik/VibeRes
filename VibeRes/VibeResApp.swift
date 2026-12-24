@@ -23,6 +23,9 @@ struct VibeResApp: App {
         if let output = ProfileDemo.requestedOutput {
             ProfileDemo.run(into: output)
         }
+        if let output = SaveProfileDemo.requestedOutput {
+            SaveProfileDemo.run(into: output)
+        }
         #endif
         // First, so the debug log opt-in is in force before the stores below
         // log their first refresh.

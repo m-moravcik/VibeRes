@@ -30,6 +30,14 @@ enum ScreenshotHarness {
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
     }
 
+    /// Pixels per point for the popover panels: 2 by default (the README),
+    /// higher with `VIBERES_SCREENSHOT_SCALE` for the website, which shows the
+    /// menu wider than its 300 points on 3x phones.
+    static let panelScale: CGFloat = {
+        let value = ProcessInfo.processInfo.environment["VIBERES_SCREENSHOT_SCALE"].flatMap(Double.init) ?? 2
+        return CGFloat(min(max(value, 1), 6))
+    }()
+
     static func run(into output: URL) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -208,7 +216,7 @@ enum ScreenshotHarness {
 
     // MARK: Capture
 
-    /// Lays the view out in an off-screen window and draws it at 2x.
+    /// Lays the view out in an off-screen window and draws it at `panelScale`.
     ///
     /// The window is ordered in (off-screen) and the run loop turned for a
     /// moment, so `onAppear` fires and the save form has opened before the
@@ -217,12 +225,7 @@ enum ScreenshotHarness {
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         let hosting = NSHostingView(rootView: view)
         hosting.appearance = appearance
-        let window = NSWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 300),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
+        let window = DemoRenderWindow(size: CGSize(width: 300, height: 300), renderScale: panelScale)
         window.appearance = appearance
         window.isReleasedWhenClosed = false
         window.contentView = hosting
@@ -239,7 +242,7 @@ enum ScreenshotHarness {
         let size = hosting.bounds.size
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
-            pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            pixelsWide: Int(size.width * panelScale), pixelsHigh: Int(size.height * panelScale),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ) else { fail("could not allocate a bitmap") }
@@ -504,11 +507,15 @@ private enum DemoProfiles {
     /// The size `steps` rows below the current one in the detail's list
     /// (largest first), or nil past either end.
     private static func group(on display: DisplayInfo, stepsFromCurrent steps: Int) -> ResolutionGroup? {
-        let scaled = display.groups.filter(\.isHiDPI)
-        let list = scaled.isEmpty ? display.groups : scaled
-        guard let current = list.firstIndex(where: { group in
+        func isCurrent(_ group: ResolutionGroup) -> Bool {
             group.modesByRefresh.contains { $0.mode.ioDisplayModeID == display.currentMode?.ioDisplayModeID }
-        }) else { return nil }
+        }
+        // The scaled sizes, unless the display runs a native one: a 1080p
+        // monitor also offers HiDPI sizes, but its current mode is not among
+        // them.
+        let scaled = display.groups.filter(\.isHiDPI)
+        let list = scaled.contains(where: isCurrent) ? scaled : display.groups
+        guard let current = list.firstIndex(where: isCurrent) else { return nil }
         return list.indices.contains(current + steps) ? list[current + steps] : nil
     }
 
