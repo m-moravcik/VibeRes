@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import VibeRes
 
@@ -59,21 +60,28 @@ struct SaveProfileDemoCoverageTests {
     }
 
     /// What the watch says at each turn, given in ms after the click.
-    private func watch(_ turns: [Double]) -> [SaveProfileDemo.ClickWatch.State] {
-        var watch = SaveProfileDemo.ClickWatch(click: 1.40)
-        return turns.map { watch.turn(at: 1.40 + $0 / 1000) }
+    private func watch(_ click: Double, _ turns: [Double]) -> [SaveProfileDemo.ClickWatch.State] {
+        var watch = SaveProfileDemo.ClickWatch(click: click)
+        return turns.map { watch.turn(at: click + $0 / 1000) }
     }
+
+    /// The clicks that open and close the form.
+    private static let opening = SaveProfileDemo.Script.addRelease
+    private static let closing = SaveProfileDemo.Script.saveRelease
 
     @Test("Captures start again once the click's animation runs", arguments: [
         // Logged in undisturbed takes: the form opening, the form closing.
-        [0.6, 18.9, 24.5, 25.2, 27.7, 29.8, 31.8, 33.7],
-        [1.9, 10.9, 13.2, 15.2, 17.6, 19.3, 21.5],
+        (opening, [0.6, 18.9, 24.5, 25.2, 27.7, 29.8, 31.8, 33.7]),
+        (closing, [1.9, 10.9, 13.2, 15.2, 17.6, 19.3, 21.5]),
+        // A slow opening nothing held up, logged as handled in two parts, to
+        // 22.3 and 46.6 ms, with the free turns after it at the ticker's pace.
+        (opening, [0.9, 22.3, 46.6, 48.7, 50.7, 52.7, 54.8, 56.8]),
         // A closing that was handled from 5.9 to 18.6 ms, as logged, with the
         // free turns before and after it at the ticker's pace.
-        [1.9, 3.9, 5.9, 18.6, 20.7, 22.8, 24.9, 27.0, 29.1],
+        (closing, [1.9, 3.9, 5.9, 18.6, 20.7, 22.8, 24.9, 27.0, 29.1]),
     ])
-    func captureWaitsForTheAnimation(turns: [Double]) {
-        let states = watch(turns)
+    func captureWaitsForTheAnimation(click: Double, turns: [Double]) {
+        let states = watch(click, turns)
         #expect(states.last == .running)
         #expect(states.dropLast().allSatisfy { $0 == .waiting })
     }
@@ -81,13 +89,46 @@ struct SaveProfileDemoCoverageTests {
     @Test("A take whose animation started late is cut", arguments: [
         // Logged: 23 ms to handle the click, then a stall. The form opened
         // 103 ms late.
-        [0.8, 23.7, 155.9],
-        // Two hold-ups in a row, each shorter than handling a click can take.
-        [1.0, 25.5, 49.5],
+        (opening, [0.8, 23.7, 155.9]),
+        // Logged: two hold-ups in a row, each shorter than handling a click
+        // can take, then free turns at the ticker's pace. The form closed
+        // 25 ms late.
+        (closing, [2.2, 21.7, 42.4, 44.5, 46.6]),
     ])
-    func lateAnimationCutsTheTake(turns: [Double]) {
-        let states = watch(turns)
-        #expect(states == [.waiting, .waiting, .late])
+    func lateAnimationCutsTheTake(click: Double, turns: [Double]) {
+        let states = watch(click, turns)
+        #expect(states.last == .late)
+        #expect(states.dropLast().allSatisfy { $0 == .waiting })
+    }
+
+    /// Whether the scheduler treats the calling thread as real-time.
+    private static func isRealTime() -> Bool {
+        var policy = thread_time_constraint_policy_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: policy) / MemoryLayout<integer_t>.size)
+        // Comes back true when the thread has no such policy of its own.
+        var isDefault: boolean_t = 0
+        withUnsafeMutablePointer(to: &policy) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                _ = thread_policy_get(pthread_mach_thread_np(pthread_self()),
+                                      thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), $0, &count, &isDefault)
+            }
+        }
+        return isDefault == 0
+    }
+
+    @Test("A take runs ahead of other programs' work, and what follows it does not")
+    func takeRunsAheadOfOtherWork() async {
+        // On a thread of its own: the change of policy would outlive the test
+        // on one that the test runner uses again.
+        let seen = await withCheckedContinuation { continuation in
+            Thread.detachNewThread {
+                var seen = [Self.isRealTime()]
+                SaveProfileDemo.aheadOfOtherWork { seen.append(Self.isRealTime()) }
+                seen.append(Self.isRealTime())
+                continuation.resume(returning: seen)
+            }
+        }
+        #expect(seen == [false, true, false])
     }
 
     @Test("When no take got as far as the form, the failure says the form had not appeared")

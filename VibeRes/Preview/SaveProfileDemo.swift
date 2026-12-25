@@ -128,7 +128,7 @@ enum SaveProfileDemo {
             /// Without the moments after a click that no take samples: hardly
             /// anything has changed in them yet.
             var width: Double {
-                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, ClickWatch.deadline) }
+                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, ClickWatch.deadline(after: $0)) }
                 return end - start - still.reduce(0, +)
             }
         }
@@ -188,7 +188,7 @@ enum SaveProfileDemo {
     /// Follows the turns of the main run loop after a click that opens or
     /// closes the form, until the click's animation is sure to run. SwiftUI
     /// starts it a turn or two after it has handled the click, which was
-    /// measured to take 8 to 32 ms. Whatever holds the loop up before that, a
+    /// measured to take 8 to 46 ms. Whatever holds the loop up before that, a
     /// capture too, makes the animation start that much later than in the
     /// other takes, and the clip, made of all of them, jumps back. Once the
     /// animation runs, a hold-up no longer shifts it.
@@ -203,7 +203,14 @@ enum SaveProfileDemo {
         static let freeTurns = 5
         /// The animation has to run by this long after the click was due. One
         /// limit for all hold-ups together, so that short ones cannot add up.
-        static let deadline = 0.045
+        /// Measured with clicks held up on purpose: up to either limit the
+        /// animation starts at most about 14 ms late, half a frame of the
+        /// clip; 12 ms past the closing's limit it was 33 ms late. Handling
+        /// the opening takes longer without starting its animation later, so
+        /// it has the later limit.
+        static func deadline(after click: Double) -> Double {
+            click == Script.saveRelease ? 0.045 : 0.057
+        }
 
         let click: Double
         private var lastTurn: Double
@@ -215,11 +222,44 @@ enum SaveProfileDemo {
         }
 
         mutating func turn(at time: Double) -> State {
-            guard time <= click + Self.deadline else { return .late }
+            guard time <= click + Self.deadline(after: click) else { return .late }
             free = time - lastTurn < Self.freeTurn ? free + 1 : 0
             lastTurn = time
             return free < Self.freeTurns ? .waiting : .running
         }
+    }
+
+    /// Runs `body` with this thread ahead of every program's ordinary work.
+    /// A recorder started by a script is not the front app, so its main thread
+    /// ranks with compilers and exports and waits its turn among them: on a
+    /// busy Mac 10 ms of work was measured to take up to 51 ms, and at most
+    /// 14 ms with real-time scheduling. The user-interactive class hardly
+    /// helped. Only for the take: composing the frames afterwards would keep
+    /// others waiting.
+    nonisolated static func aheadOfOtherWork(_ body: () -> Void) {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        func ticks(milliseconds: Double) -> UInt32 {
+            UInt32(milliseconds * 1_000_000 * Double(timebase.denom) / Double(timebase.numer))
+        }
+        let thread = pthread_mach_thread_np(pthread_self())
+        // About what handling a click takes, to be done within twice that.
+        var policy = thread_time_constraint_policy_data_t(
+            period: 0, computation: ticks(milliseconds: 20), constraint: ticks(milliseconds: 40), preemptible: 1
+        )
+        let words = MemoryLayout.size(ofValue: policy) / MemoryLayout<integer_t>.size
+        let raised = withUnsafeMutablePointer(to: &policy) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: words) {
+                thread_policy_set(thread, thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), $0, mach_msg_type_number_t(words))
+            }
+        }
+        if raised != KERN_SUCCESS {
+            print("could not put the recording ahead of other programs' work (\(raised)); on a busy Mac it may need more takes")
+        }
+        body()
+        // The standard policy takes no parameters.
+        var none: integer_t = 0
+        thread_policy_set(thread, thread_policy_flavor_t(THREAD_STANDARD_POLICY), &none, 0)
     }
 
     /// Two invented profiles on the main display, neither of them the current
@@ -570,8 +610,10 @@ enum SaveProfileDemo {
                 }
             }
             RunLoop.main.add(ticker, forMode: .common)
-            while !done && cutAt == nil {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            SaveProfileDemo.aheadOfOtherWork {
+                while !done && cutAt == nil {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                }
             }
             ticker.invalidate()
             // Cut short between a press and its release: without the release
