@@ -91,12 +91,12 @@ enum ScreenshotHarness {
                     )
                 }
 
-                let root = panel(RootView(path: .constant(NavigationPath())))
+                let root = panel(RootView(path: .constant([])))
                 let detail = panel(DisplayDetailView(
                     displayID: builtIn.id,
                     hoveredGroupID: DemoProfiles.previewGroup(on: builtIn)?.id
                 ))
-                let save = panel(RootView(path: .constant(NavigationPath()), opensSaveForm: true))
+                let save = panel(RootView(path: .constant([]), opensSaveForm: true))
 
                 try write(root, to: output.appendingPathComponent("root\(suffix).png"))
                 try write(detail, to: output.appendingPathComponent("detail\(suffix).png"))
@@ -176,7 +176,7 @@ enum ScreenshotHarness {
                 displays.revert.record(displayID: builtIn.id, displayName: builtIn.name, before: previous)
                 for scheme in [ColorScheme.light, .dark] {
                     let rep = capture(
-                        PopoverPanel(scheme: scheme) { RootView(path: .constant(NavigationPath())) }
+                        PopoverPanel(scheme: scheme) { RootView(path: .constant([])) }
                             .environment(displays)
                             .environment(profiles)
                             .environment(preferences)
@@ -194,7 +194,7 @@ enum ScreenshotHarness {
                 )
                 try write(
                     capture(
-                        PopoverPanel(scheme: .light) { RootView(path: .constant(NavigationPath())) }
+                        PopoverPanel(scheme: .light) { RootView(path: .constant([])) }
                             .environment(displays)
                             .environment(profiles)
                             .environment(preferences)

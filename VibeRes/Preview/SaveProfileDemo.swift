@@ -290,7 +290,7 @@ enum SaveProfileDemo {
             let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let canvas = CGSize(width: Design.Layout.popoverWidth, height: Design.Layout.popoverMaxHeight)
             hosting = NSHostingView(rootView: AnyView(
-                RootView(path: .constant(NavigationPath()))
+                RootView(path: .constant([]))
                     .environment(displays)
                     .environment(profiles)
                     .environment(preferences)
