@@ -94,10 +94,12 @@ packages:
     # installer, <= 2.9.5) and GHSA-gmj2-gq3j-vqmj (<= 2.9.4). 2.10.0 is
     # outside all three ranges; it was later covered by GHSA-rw5q-p75w-q253
     # (<= 2.10.1) and the "All" package-replay advisory GHSA-gcjm-h3jh-p2vc,
-    # both patched in 2.11.0, so the pin is 2.11.0. `.github/workflows/dependency-audit.yml`
-    # re-checks this pin against the advisory API weekly so the next one is
-    # not found by hand.
-    exactVersion: 2.11.0
+    # both patched in 2.11.0. GHSA-gp69-q8j4-86h7 (medium, negative bspatch
+    # control lengths, delta updates) covers <= 2.11.0 and is patched in 2.11.1,
+    # so the pin is 2.11.1. `.github/workflows/dependency-audit.yml` re-checks
+    # this pin against the advisory API weekly so the next one is not found by
+    # hand.
+    exactVersion: 2.11.1
 
 targets:
   VibeRes:
