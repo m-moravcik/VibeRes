@@ -189,8 +189,8 @@ enum SaveProfileDemo {
     /// closes the form, until the click's animation is sure to run. SwiftUI
     /// starts it a turn or two after it has handled the click, which was
     /// measured to take 8 to 46 ms. Whatever holds the loop up before that, a
-    /// capture too, makes the animation start that much later than in the
-    /// other takes, and the clip, made of all of them, jumps back. Once the
+    /// capture too, makes the animation start later than in the other
+    /// takes, and the clip, made of all of them, jumps back. Once the
     /// animation runs, a hold-up no longer shifts it.
     nonisolated struct ClickWatch {
         enum State { case waiting, running, late }
@@ -203,11 +203,11 @@ enum SaveProfileDemo {
         static let freeTurns = 5
         /// The animation has to run by this long after the click was due. One
         /// limit for all hold-ups together, so that short ones cannot add up.
-        /// Measured with clicks held up on purpose: up to either limit the
-        /// animation starts at most about 14 ms late, half a frame of the
-        /// clip; 12 ms past the closing's limit it was 33 ms late. Handling
-        /// the opening takes longer without starting its animation later, so
-        /// it has the later limit.
+        /// The same delay shifts the opening's animation less than the
+        /// closing's, so the opening has the later limit. Measured with clicks
+        /// held up on purpose, up to its limit each starts at most about 14 ms
+        /// late, under half a frame of the clip. Neither has room to spare:
+        /// the opening was 21 ms late at 61 ms, the closing 33 ms at 57 ms.
         static func deadline(after click: Double) -> Double {
             click == Script.saveRelease ? 0.045 : 0.057
         }
