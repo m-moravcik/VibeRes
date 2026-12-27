@@ -7,6 +7,7 @@ extension DisplayStore {
     static func forTesting() -> DisplayStore {
         let store = DisplayStore()
         store.dismissStalePopoverOverride = {}
+        store.reanchorPopoverOverride = {}
         store.popoverIsOpenOverride = { false }
         store.demoSnapshot = { [weak store] in store?.displays ?? [] }
         return store

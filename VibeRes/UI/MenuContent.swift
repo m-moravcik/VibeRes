@@ -3,7 +3,8 @@ import SwiftUI
 struct MenuContent: View {
     @Environment(DisplayStore.self) private var store
     @Environment(Preferences.self) private var preferences
-    @State private var path = NavigationPath()
+    /// The displays opened from the list, at most one.
+    @State private var path: [DisplayInfo.ID] = []
     @State private var menuTracking = false
     /// Counts closes, for the views that drop what belonged to the last open.
     @State private var popoverSession = 0
@@ -18,13 +19,7 @@ struct MenuContent: View {
             if !preferences.onboardingShown {
                 OnboardingView()
             } else {
-                NavigationStack(path: $path) {
-                    RootView(path: $path)
-                        .navigationDestination(for: DisplayInfo.ID.self) { displayID in
-                            DisplayDetailView(displayID: displayID)
-                        }
-                }
-                .environment(\.popoverSession, popoverSession)
+                pages.environment(\.popoverSession, popoverSession)
             }
         }
         .frame(width: Design.Layout.popoverWidth)
@@ -58,9 +53,42 @@ struct MenuContent: View {
             guard let window = note.object as? NSWindow else { return }
             let className = String(describing: type(of: window))
             if className.contains("MenuBarExtra") || className.contains("StatusBar") || className.contains("Popover") {
-                path = NavigationPath()
+                path = []
                 popoverSession += 1
                 store.popoverDidClose()
+            }
+        }
+    }
+
+    /// macOS 15 makes the window of a `NavigationStack` 38 points taller than
+    /// the pushed view when no pointer event follows the push (VoiceOver, the
+    /// keyboard), and hiding the window toolbar does not take them back. So
+    /// there the two pages are stacked without one.
+    @ViewBuilder
+    private var pages: some View {
+        if #available(macOS 26.0, *) {
+            NavigationStack(path: $path) {
+                RootView(path: $path)
+                    .navigationDestination(for: DisplayInfo.ID.self) { displayID in
+                        DisplayDetailView(displayID: displayID)
+                    }
+            }
+        } else {
+            let displayID = path.last
+            VStack(spacing: 0) {
+                // Stays in the tree under a display, as under a stack: its view
+                // state (a half-typed profile form, the note under the pills)
+                // has to be there after Back. Disabled, so its keyboard
+                // shortcuts stay quiet meanwhile.
+                RootView(path: $path)
+                    .frame(height: displayID == nil ? nil : 0, alignment: .top)
+                    .opacity(displayID == nil ? 1 : 0)
+                    .disabled(displayID != nil)
+                    .allowsHitTesting(displayID == nil)
+                    .accessibilityHidden(displayID != nil)
+                if let displayID {
+                    DisplayDetailView(displayID: displayID, onBack: { path = [] })
+                }
             }
         }
     }
@@ -75,14 +103,14 @@ struct RootView: View {
     @Environment(\.updater) private var updater
     @Environment(HotkeyCenter.self) private var hotkeys: HotkeyCenter?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var path: NavigationPath
+    @Binding var path: [DisplayInfo.ID]
     /// The MAIN badge is one element that moves between cards.
     @Namespace private var mainBadge
     /// Opens the inline save form on appear. Only the screenshot harness sets
     /// it; the popover always starts on the pills.
     private let opensSaveForm: Bool
 
-    init(path: Binding<NavigationPath>, opensSaveForm: Bool = false) {
+    init(path: Binding<[DisplayInfo.ID]>, opensSaveForm: Bool = false) {
         _path = path
         self.opensSaveForm = opensSaveForm
     }
@@ -365,6 +393,9 @@ private struct DisplayCard: View {
 
 struct DisplayDetailView: View {
     let displayID: CGDirectDisplayID
+    /// Set where no `NavigationStack` holds this view, so `dismiss` has
+    /// nothing to pop.
+    private let onBack: (() -> Void)?
     @Environment(DisplayStore.self) private var store
     @Environment(Preferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
@@ -382,10 +413,6 @@ struct DisplayDetailView: View {
     /// Collapsed by default: the tail of the size list is rarely what someone
     /// came for. Resets per detail-view appearance, like the hover state.
     @State private var showSmallerSizes = false
-    /// Height of the list's content, measured, so the scroll view can be as
-    /// tall as its rows up to `listMaxHeight`. A fixed ideal height left a
-    /// blank band under the list once the smaller sizes started collapsed.
-    @State private var listContentHeight: CGFloat?
     private static let listMaxHeight: CGFloat = 480
     /// Y-coordinate of the hovered row inside this detail view's coordinate
     /// space, used by the side popover anchor.
@@ -409,8 +436,9 @@ struct DisplayDetailView: View {
 
     /// `hoveredGroupID` starts the view with that row under the cursor, so the
     /// screenshot harness can show the preview. The popover passes nothing.
-    init(displayID: CGDirectDisplayID, hoveredGroupID: String? = nil) {
+    init(displayID: CGDirectDisplayID, hoveredGroupID: String? = nil, onBack: (() -> Void)? = nil) {
         self.displayID = displayID
+        self.onBack = onBack
         _hoveredGroupID = State(initialValue: hoveredGroupID)
     }
 
@@ -439,11 +467,13 @@ struct DisplayDetailView: View {
                         sizeList(for: display)
                     }
                     .padding(.vertical, 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        listContentHeight = height
-                    }
                 }
-                .frame(idealHeight: min(listContentHeight ?? Self.listMaxHeight, Self.listMaxHeight))
+                // As tall as the rows, up to the cap, in the very first
+                // layout: the popover window takes that height, and macOS 15
+                // keeps it when the display is opened through accessibility.
+                // So no measured state with a guess before the measurement.
+                .frame(maxHeight: Self.listMaxHeight)
+                .fixedSize(horizontal: false, vertical: true)
                 // Floating preview pinned to the top-right of the list.
                 // After several attempts at "popover next to the hovered
                 // row" (each tripped on SwiftUI popover dismiss/recreate
@@ -489,6 +519,10 @@ struct DisplayDetailView: View {
 
     // MARK: Header
 
+    private func goBack() {
+        if let onBack { onBack() } else { dismiss() }
+    }
+
     private var navTitle: some View {
         Text(display?.name ?? "Display")
             .font(Design.Typography.navTitle)
@@ -503,7 +537,7 @@ struct DisplayDetailView: View {
             // full width in a ZStack drew a long title under "Zurück".
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Design.Spacing.s) {
-                    BackButton { dismiss() }
+                    BackButton { goBack() }
                     navTitle.frame(maxWidth: .infinity)
                     // A label, not a second button: BackButton carries the
                     // cancel shortcut, which must have one owner.
@@ -512,7 +546,7 @@ struct DisplayDetailView: View {
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: Design.Spacing.s) {
-                    BackButton { dismiss() }
+                    BackButton { goBack() }
                     navTitle.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

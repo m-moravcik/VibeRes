@@ -133,4 +133,59 @@ struct DisplayStoreDismissWiringTests {
 
         #expect(dismissals == 1)
     }
+
+    // MARK: Where the popover goes after a display change (macOS 15)
+
+    @Test("A refresh after a display change puts the open popover back")
+    func refreshReanchors() async {
+        let store = DisplayStore.forTesting()
+        var reanchors = 0
+        store.reanchorPopoverOverride = { reanchors += 1 }
+
+        store.scheduleRefresh()
+        try? await Task.sleep(for: .milliseconds(400))
+
+        #expect(reanchors == 1)
+    }
+
+    /// Frames read in a macOS 15.7 virtual machine, in AppKit coordinates:
+    /// the menu bar icon, and where the system had opened the popover under it
+    /// before the resolution changed.
+    @Test("The popover goes where the system opens it", arguments: [
+        // 1 920 × 1 200, the list of sizes open.
+        (CGRect(x: 1663, y: 1176, width: 38, height: 24), CGSize(width: 298, height: 565), 1920.0, CGPoint(x: 1403, y: 609)),
+        // 1 600 × 1 200, the display list.
+        (CGRect(x: 1343, y: 1176, width: 38, height: 24), CGSize(width: 298, height: 207), 1600.0, CGPoint(x: 1083, y: 967)),
+    ])
+    func popoverOrigin(item: CGRect, size: CGSize, screenWidth: Double, expected: CGPoint) {
+        let screen = CGRect(x: 0, y: 0, width: screenWidth, height: 1200)
+        #expect(DisplayStore.popoverOrigin(popover: size, statusItem: item, screen: screen) == expected)
+    }
+
+    /// Read on macOS 27, whose system places the popover itself: the case the
+    /// macOS 15 readings lack, an icon with room to its right.
+    @Test("Where there is room, the popover's left edge follows the icon's")
+    func popoverOriginWithRoom() {
+        let origin = DisplayStore.popoverOrigin(
+            popover: CGSize(width: 298, height: 207),
+            statusItem: CGRect(x: 1293, y: 1050, width: 38, height: 30),
+            screen: CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        )
+        #expect(origin == CGPoint(x: 1293, y: 841))
+    }
+
+    /// With two displays the popover must not move under the other display's
+    /// icon. The first icon is the macOS 15.7 reading above, the second the
+    /// macOS 27 one, placed to its right.
+    @Test("The popover keeps to the menu bar icon on its own screen")
+    func statusItemOnPopoverScreen() {
+        let left = (frame: CGRect(x: 1663, y: 1176, width: 38, height: 24),
+                    screen: CGRect(x: 0, y: 0, width: 1920, height: 1200))
+        let right = (frame: CGRect(x: 3213, y: 1050, width: 38, height: 30),
+                     screen: CGRect(x: 1920, y: 0, width: 1920, height: 1080))
+
+        #expect(DisplayStore.statusItem(for: right.screen, among: [left, right])?.frame == right.frame)
+        #expect(DisplayStore.statusItem(for: left.screen, among: [right, left])?.frame == left.frame)
+        #expect(DisplayStore.statusItem(for: nil, among: [right, left])?.frame == right.frame)
+    }
 }
