@@ -35,13 +35,13 @@ enum SaveProfileDemo {
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
     }
 
-    static let fps = 30.0
+    nonisolated static let fps = 30.0
     /// The clip keeps the render's own size (900 px at 3x).
     /// `VIBERES_DEMO_SCALE` overrides it.
     static let renderScale = DemoScale.value(default: 3)
     /// The widest wait between two samples the clip may have. Wider, and the
     /// clip would show a stall the app does not have.
-    static let sampleGap = 1.5 / fps
+    nonisolated static let sampleGap = 1.5 / fps
     static let maxTakes = 24
 
     // MARK: Run
@@ -74,59 +74,192 @@ enum SaveProfileDemo {
         // wider than `sampleGap`: each later take holds its captures back
         // so that one lands in the middle of every gap still open. Every
         // sample is the real popover at the moment it was taken; the takes
-        // are interchangeable because each one's clicks and keys land on
-        // their scheduled time (checked) and the app's animations run on
-        // the clock from there.
+        // are interchangeable because each one's clicks and keys land and
+        // take effect on their scheduled time and the form is in place when
+        // it should be, and the app's animations run on the clock from
+        // there. On a busy Mac a take can fall behind that: it ends there,
+        // what it recorded before still counts, and the next one records the
+        // rest.
         var takes: [Take] = []
-        let clipEnd = Script.length
+        func makeTake(_ scheme: ColorScheme, _ name: String) -> Take {
+            world.reset()
+            // A fresh catalog per take: the last take saved its profile.
+            let catalog = root.appendingPathComponent(name, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
+            } catch {
+                fail("\(error)")
+            }
+            seed(ProfileStore(directory: catalog), main: main)
+            let take = Take(scheme: scheme, world: world, catalog: catalog,
+                            samples: catalog.appendingPathComponent("samples", isDirectory: true),
+                            preferences: preferences)
+            takes.append(take)
+            return take
+        }
         for scheme in [ColorScheme.light, .dark] {
             let name = scheme == .dark ? "dark" : "light"
-            var union: [Sample] = []
-            var played = 0
-            for attempt in 1...maxTakes {
-                let open = gaps(in: union, end: clipEnd).filter { $0.width > sampleGap }
-                if attempt > 1 && open.isEmpty { break }
-                world.reset()
-                // A fresh catalog per take: the last take saved its profile.
-                let catalog = root.appendingPathComponent("\(name)-\(attempt)", isDirectory: true)
-                do {
-                    try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
-                } catch {
-                    fail("\(error)")
-                }
-                seed(ProfileStore(directory: catalog), main: main)
-                let take = Take(scheme: scheme, world: world, catalog: catalog,
-                                samples: catalog.appendingPathComponent("samples", isDirectory: true),
-                                preferences: preferences)
-                takes.append(take)
-                // A capture in a fade can take longer than the gap it left, so the
-                // take starts none for a quarter of a second before each target.
-                let samples = take.record(targets: open.map { (time: $0.middle, reach: max($0.width, 0.25)) })
-                if let first = takes.first(where: { $0.scheme == scheme }), first !== take,
-                   first.add != take.add || (take.validUntil > Script.locate && first.save != take.save) {
-                    fail("the buttons moved between takes: \(first.add), \(first.save) and \(take.add), \(take.save)")
-                }
-                played += 1
-                union = (union + samples.filter { $0.time < take.validUntil }).sorted { $0.time < $1.time }
+            let buttons = makeTake(scheme, "\(name)-rehearsal").rehearse()
+            var samples: [Sample] = []
+            var coverage = Coverage()
+            while !coverage.gaps.isEmpty && coverage.cuts.count < maxTakes {
+                let take = makeTake(scheme, "\(name)-\(coverage.cuts.count + 1)")
+                let recording = take.record(targets: coverage.targets, buttons: buttons)
+                samples += recording.samples
+                coverage.add(recording.samples.map(\.time), cutAt: recording.cutAt)
             }
-            let widest = gaps(in: union, end: clipEnd).map(\.width).max() ?? 0
-            print(String(format: "%@: %d takes, %d samples, widest gap %.0f ms", name, played, union.count, 1000 * widest))
-            guard widest <= sampleGap else {
-                fail(String(format: "%d takes still leave a %.0f ms gap", played, 1000 * widest))
-            }
-            guard let first = takes.first(where: { $0.scheme == scheme }) else { fail("no take") }
+            print(String(format: "%@: %d takes (%d cut short), %d samples, widest gap %.0f ms", name, coverage.cuts.count,
+                         coverage.cuts.compactMap(\.self).count, samples.count, 1000 * coverage.widestWait))
+            if let shortfall = coverage.shortfall { fail(shortfall) }
             let dir = output.appendingPathComponent("frames-\(name)", isDirectory: true)
-            compose(union, take: first, into: dir)
+            compose(samples.sorted { $0.time < $1.time }, buttons: buttons, scheme: scheme, into: dir)
             print("wrote \(dir.path)")
         }
         removeScratch()
         withExtendedLifetime(takes) { exit(0) }
     }
 
-    /// The waits between samples, and from the last one to the clip's end.
-    private static func gaps(in samples: [Sample], end: Double) -> [(middle: Double, width: Double)] {
-        let times = samples.map(\.time) + [end]
-        return zip(times.dropFirst(), times).map { (middle: ($0 + $1) / 2, width: $0 - $1) }
+    /// How much of the clip the takes have recorded, and what the next one is
+    /// for. Pure, so it can be tested without a take.
+    nonisolated struct Coverage {
+        struct Wait {
+            let start: Double
+            let end: Double
+            /// Without the moments after a click that no take samples: hardly
+            /// anything has changed in them yet.
+            var width: Double {
+                let still = Script.clicks.filter { start <= $0 && $0 < end }.map { min(end - $0, ClickWatch.deadline(after: $0)) }
+                return end - start - still.reduce(0, +)
+            }
+        }
+
+        /// When the samples that count were taken, sorted.
+        private(set) var times: [Double] = []
+        /// One entry per take: from when it did not count, nil for a take
+        /// that kept the script's time to the end.
+        private(set) var cuts: [Double?] = []
+
+        mutating func add(_ samples: [Double], cutAt: Double?) {
+            times = (times + samples).sorted()
+            cuts.append(cutAt)
+        }
+
+        /// Between two samples, from the clip's start and to its end.
+        private var waits: [Wait] {
+            let bounds = [0] + times + [Script.length]
+            return zip(bounds, bounds.dropFirst()).map { Wait(start: $0, end: $1) }
+        }
+
+        var widestWait: Double { waits.map(\.width).max() ?? 0 }
+
+        /// The waits the clip cannot have.
+        var gaps: [Wait] { waits.filter { $0.width > sampleGap } }
+
+        /// The moments the next take holds its captures back for, one in the
+        /// middle of each gap. A capture in a fade can take longer than the
+        /// gap it left, so the take starts none for a quarter of a second
+        /// before. A gap wider than half a second was not left by a slow
+        /// capture but by a take that was cut short: holding back would only
+        /// halve it, so the next take samples it like the rest of the clip.
+        var targets: [(time: Double, reach: Double)] {
+            gaps.filter { $0.width <= 0.5 }
+                .map { (time: ($0.start + $0.end) / 2, reach: max($0.width, 0.25)) }
+        }
+
+        /// What to tell whoever runs the script when the takes do not cover
+        /// the clip, nil when they do.
+        var shortfall: String? {
+            guard !gaps.isEmpty else { return nil }
+            let left = String(format: "%d takes still leave a %.0f ms gap in the clip", cuts.count, 1000 * widestWait)
+            let cut = cuts.compactMap(\.self)
+            guard !cut.isEmpty else { return left }
+            let beforeForm = cut.count(where: { $0 <= Script.addRelease })
+            var reasons: [String] = []
+            if beforeForm > 0 {
+                reasons.append("in \(beforeForm) the save form had not appeared in time")
+            }
+            if beforeForm < cut.count {
+                reasons.append("in \(cut.count - beforeForm) a later click or key took effect late")
+            }
+            return "\(left): \(reasons.joined(separator: ", ")). This usually means the Mac is too busy; let other work finish and record again"
+        }
+    }
+
+    /// Follows the turns of the main run loop after a click that opens or
+    /// closes the form, until the click's animation is sure to run. SwiftUI
+    /// starts it a turn or two after it has handled the click, which was
+    /// measured to take 8 to 46 ms. Whatever holds the loop up before that, a
+    /// capture too, makes the animation start later than in the other
+    /// takes, and the clip, made of all of them, jumps back. Once the
+    /// animation runs, a hold-up no longer shifts it.
+    nonisolated struct ClickWatch {
+        enum State { case waiting, running, late }
+
+        /// Turns closer together than this are free: the take's ticker turns
+        /// the loop every 2 ms.
+        static let freeTurn = 0.005
+        /// This many free turns in a row and the animation runs. Up to three
+        /// come before SwiftUI begins to handle the click.
+        static let freeTurns = 5
+        /// The animation has to run by this long after the click was due. One
+        /// limit for all hold-ups together, so that short ones cannot add up.
+        /// The same delay shifts the opening's animation less than the
+        /// closing's, so the opening has the later limit. Measured with clicks
+        /// held up on purpose, up to its limit each starts at most about 14 ms
+        /// late, under half a frame of the clip. Neither has room to spare:
+        /// the opening was 21 ms late at 61 ms, the closing 33 ms at 57 ms.
+        static func deadline(after click: Double) -> Double {
+            click == Script.saveRelease ? 0.045 : 0.057
+        }
+
+        let click: Double
+        private var lastTurn: Double
+        private var free = 0
+
+        init(click: Double) {
+            self.click = click
+            lastTurn = click
+        }
+
+        mutating func turn(at time: Double) -> State {
+            guard time <= click + Self.deadline(after: click) else { return .late }
+            free = time - lastTurn < Self.freeTurn ? free + 1 : 0
+            lastTurn = time
+            return free < Self.freeTurns ? .waiting : .running
+        }
+    }
+
+    /// Runs `body` with this thread ahead of every program's ordinary work.
+    /// A recorder started by a script is not the front app, so its main thread
+    /// ranks with compilers and exports and waits its turn among them: on a
+    /// busy Mac 10 ms of work was measured to take up to 51 ms, and at most
+    /// 14 ms with real-time scheduling. The user-interactive class hardly
+    /// helped. Only for the take: composing the frames afterwards would keep
+    /// others waiting.
+    nonisolated static func aheadOfOtherWork(_ body: () -> Void) {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        func ticks(milliseconds: Double) -> UInt32 {
+            UInt32(milliseconds * 1_000_000 * Double(timebase.denom) / Double(timebase.numer))
+        }
+        let thread = pthread_mach_thread_np(pthread_self())
+        // About what handling a click takes, to be done within twice that.
+        var policy = thread_time_constraint_policy_data_t(
+            period: 0, computation: ticks(milliseconds: 20), constraint: ticks(milliseconds: 40), preemptible: 1
+        )
+        let words = MemoryLayout.size(ofValue: policy) / MemoryLayout<integer_t>.size
+        let raised = withUnsafeMutablePointer(to: &policy) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: words) {
+                thread_policy_set(thread, thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), $0, mach_msg_type_number_t(words))
+            }
+        }
+        if raised != KERN_SUCCESS {
+            print("could not put the recording ahead of other programs' work (\(raised)); on a busy Mac it may need more takes")
+        }
+        body()
+        // The standard policy takes no parameters.
+        var none: integer_t = 0
+        thread_policy_set(thread, thread_policy_flavor_t(THREAD_STANDARD_POLICY), &none, 0)
     }
 
     /// Two invented profiles on the main display, neither of them the current
@@ -197,7 +330,7 @@ enum SaveProfileDemo {
         static let toAdd = 0.40...1.05
         static let addPress = 1.25
         static let addRelease = 1.40
-        /// The form has settled: the harness finds its Save button.
+        /// The form has settled: the harness checks that it is in place.
         static let locate = 2.00
         /// One keystroke each.
         static let keys: [Double] = [2.15, 2.31, 2.47, 2.63, 2.79, 2.95]
@@ -212,6 +345,8 @@ enum SaveProfileDemo {
         static let toSave = 3.10...3.75
         static let savePress = 3.95
         static let saveRelease = 4.10
+        /// The clicks that open and close the form.
+        static let clicks = [addRelease, saveRelease]
 
         /// Where the pointer is: it starts and ends on the form's Save button
         /// (`save`), so it does not jump when the loop starts again.
@@ -250,6 +385,21 @@ enum SaveProfileDemo {
         let url: URL
     }
 
+    /// Where the pointer clicks, in popover points from the top left.
+    struct Buttons: Equatable {
+        /// "+ Save" in the pill strip.
+        let add: CGPoint
+        /// Save in the form.
+        let save: CGPoint
+    }
+
+    struct Recording {
+        /// Taken while the take kept the script's time.
+        let samples: [Sample]
+        /// From when it did not, nil when it was played to the end.
+        let cutAt: Double?
+    }
+
     @MainActor
     private final class Take {
         let scheme: ColorScheme
@@ -261,15 +411,17 @@ enum SaveProfileDemo {
         let samplesDir: URL
         var start: TimeInterval = 0
         var now: Double { ProcessInfo.processInfo.systemUptime - start }
-        /// Found in the popover as the clip plays, in popover points from the
-        /// top left.
-        private(set) var add: CGPoint = .zero
-        private(set) var save: CGPoint = .zero
-        /// When the scripted clicks and keys are due, and the first one that
-        /// fired late: from there on this take's timeline is not the script's,
-        /// so only its samples from before it count.
+        /// When the scripted clicks and keys still to be sent are due.
         private var events: [Double] = []
-        private(set) var validUntil = Double.infinity
+        /// Set when this take falls behind the script: from then on its
+        /// samples do not count. No event is sent any more either, because
+        /// the popover is not in the state the script expects.
+        private var cutAt: Double?
+        /// Where the mouse button went down, nil once it is up again.
+        private var pressed: CGPoint?
+        /// Set from a click that opens or closes the form until its animation
+        /// runs. No capture starts meanwhile.
+        private var watch: ClickWatch?
         /// When the captures started and how long they took. A capture does
         /// not start when it would still run as an event comes due, so the
         /// event is not held up behind it. What a capture costs changes
@@ -337,19 +489,61 @@ enum SaveProfileDemo {
             profiles.isInMirrorSet = { _ in false }
         }
 
-        /// Plays the take. Around each target the take starts no capture
-        /// within `reach` before it, so one starts right at it.
-        func record(targets: [(time: Double, reach: Double)]) -> [Sample] {
-            try? FileManager.default.createDirectory(at: samplesDir, withIntermediateDirectories: true)
+        private func show() {
             window.makeKeyAndOrderFront(nil)
-            for _ in 0..<4 {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-                hosting.layoutSubtreeIfNeeded()
+            for _ in 0..<4 { turnRunLoop(for: 0.2) }
+        }
+
+        private func turnRunLoop(for seconds: TimeInterval) {
+            RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+            hosting.layoutSubtreeIfNeeded()
+        }
+
+        /// How long the rehearsal waits for a control before it gives up.
+        private static let patience: TimeInterval = 60
+
+        /// Where `find` sees a control once two looks in a row agree, or nil
+        /// when it has not come to rest within `patience`.
+        private func restingPoint(_ find: () -> CGPoint?) -> CGPoint? {
+            let deadline = Date().addingTimeInterval(Self.patience)
+            var last: CGPoint?
+            while Date() < deadline {
+                let point = find()
+                if let point, point == last { return point }
+                last = point
+                turnRunLoop(for: 0.2)
             }
+            return nil
+        }
+
+        /// Opens the form with nothing timed and nothing recorded, and reads
+        /// where the buttons come to rest. A take can then tell a form that
+        /// is not there yet from one that is, however busy this Mac is.
+        func rehearse() -> Buttons {
+            show()
+            guard let add = restingPoint(addButtonPoint) else { SaveProfileDemo.fail("could not find + Save") }
+            click(.leftMouseDown, at: add)
+            turnRunLoop(for: Script.addRelease - Script.addPress)
+            click(.leftMouseUp, at: add)
+            guard let save = restingPoint(saveButtonPoint) else {
+                SaveProfileDemo.fail("the save form had not appeared \(Int(Self.patience)) s after the click on + Save")
+            }
+            window.orderOut(nil)
+            return Buttons(add: add, save: save)
+        }
+
+        /// Plays the take, to the end or until it falls behind the script.
+        /// Around each target it starts no capture within `reach` before it,
+        /// so one starts right at it.
+        func record(targets: [(time: Double, reach: Double)], buttons: Buttons) -> Recording {
+            try? FileManager.default.createDirectory(at: samplesDir, withIntermediateDirectories: true)
+            show()
             guard profiles.profiles.count == 2,
                   !profiles.profiles.contains(where: { profiles.isCurrentState($0, displays: displays.displays) })
             else { SaveProfileDemo.fail("the seeded profiles must not match the displays as they are") }
-            add = addButtonPoint()
+            guard restingPoint(addButtonPoint) == buttons.add else {
+                SaveProfileDemo.fail("+ Save is not where the rehearsal found it")
+            }
 
             let typed = SaveProfileDemo.localizedNames.typed
             let frameCount = Int((Script.length * SaveProfileDemo.fps).rounded())
@@ -358,14 +552,24 @@ enum SaveProfileDemo {
             var done = false
 
             start = ProcessInfo.processInfo.systemUptime
-            schedule(at: Script.addPress) { $0.click(.leftMouseDown, at: $0.add) }
-            schedule(at: Script.addRelease) { $0.click(.leftMouseUp, at: $0.add) }
-            schedule(at: Script.locate) { $0.save = $0.saveButtonPoint() }
+            schedule(at: Script.addPress) { $0.click(.leftMouseDown, at: buttons.add) }
+            schedule(at: Script.addRelease) {
+                $0.click(.leftMouseUp, at: buttons.add)
+                $0.watch = ClickWatch(click: Script.addRelease)
+            }
+            // A late look still tells whether the form is in place, so it is
+            // not held to its time.
+            timer(at: Script.locate) {
+                if $0.saveButtonPoint() != buttons.save { $0.cutAt = Script.addRelease }
+            }
             for (index, character) in typed.enumerated() where index < Script.keys.count {
                 schedule(at: Script.keys[index]) { $0.press(character) }
             }
-            schedule(at: Script.savePress) { $0.click(.leftMouseDown, at: $0.save) }
-            schedule(at: Script.saveRelease) { $0.click(.leftMouseUp, at: $0.save) }
+            schedule(at: Script.savePress) { $0.click(.leftMouseDown, at: buttons.save) }
+            schedule(at: Script.saveRelease) {
+                $0.click(.leftMouseUp, at: buttons.save)
+                $0.watch = ClickWatch(click: Script.saveRelease)
+            }
             // Typing done, the name field ends editing. See `Script.endEditing`.
             schedule(at: Script.endEditing) { _ = $0.window.makeFirstResponder(nil) }
 
@@ -377,14 +581,24 @@ enum SaveProfileDemo {
             var pending = targets.sorted { $0.time < $1.time }
             let ticker = Timer(timeInterval: 1.0 / 480, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self, !done else { return }
+                    guard let self, !done, self.cutAt == nil else { return }
                     let t = self.now
+                    switch self.watch?.turn(at: t) {
+                    case .waiting: return
+                    case .late:
+                        self.cutAt = self.watch?.click
+                        return
+                    case .running, nil: self.watch = nil
+                    }
                     pending.removeAll { $0.time <= t - 0.5 / SaveProfileDemo.fps }
                     let atTarget = pending.contains { $0.time <= t }
                     let due = Double(nextFrame) / SaveProfileDemo.fps
                     guard t >= due || atTarget else { return }
-                    // A target is captured even if it holds up the next event.
-                    if !atTarget, self.events.contains(where: { $0 > t && $0 - t < self.eventGuard(at: t) }) { return }
+                    // A target is captured even if it holds up the next event,
+                    // but not ahead of one that is due already: when the loop
+                    // wakes late, this timer can fire before the event's, and
+                    // the capture would cost the take.
+                    if self.events.contains(where: { $0 <= t || !atTarget && $0 - t < self.eventGuard(at: t) }) { return }
                     if !atTarget, pending.contains(where: { $0.time > t && $0.time - t < $0.reach }) { return }
                     pending.removeAll { $0.time <= t }
                     let url = self.capture(to: self.samplesDir.appendingPathComponent(String(format: "sample_%04d.png", samples.count)))
@@ -396,15 +610,23 @@ enum SaveProfileDemo {
                 }
             }
             RunLoop.main.add(ticker, forMode: .common)
-            while !done {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            SaveProfileDemo.aheadOfOtherWork {
+                while !done && cutAt == nil {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                }
             }
             ticker.invalidate()
+            // Cut short between a press and its release: without the release
+            // no later take's click reaches a button, in any window.
+            if let pressed { click(.leftMouseUp, at: pressed) }
             SaveProfileDemo.encoding.wait()
             window.orderOut(nil)
 
             if let problem = displays.lastError ?? profiles.lastError {
                 SaveProfileDemo.fail("the popover showed a problem during the take: \(problem.englishDescription)")
+            }
+            if let cutAt {
+                return Recording(samples: samples.filter { $0.time < cutAt }, cutAt: cutAt)
             }
             // The clip claims a profile was saved under the typed name and is
             // now the active one; the store has to agree.
@@ -414,15 +636,26 @@ enum SaveProfileDemo {
             guard profiles.isCurrentState(saved, displays: displays.displays) else {
                 SaveProfileDemo.fail("\(typed) was saved but does not match the displays")
             }
-            return samples
+            return Recording(samples: samples, cutAt: nil)
         }
 
+        /// Sends a click or a key, or cuts the take short when it is late.
         private func schedule(at time: Double, _ action: @escaping @MainActor (Take) -> Void) {
             events.append(time)
+            timer(at: time) {
+                $0.events.removeAll { $0 == time }
+                guard $0.now - time <= 0.010 else {
+                    $0.cutAt = time
+                    return
+                }
+                action($0)
+            }
+        }
+
+        private func timer(at time: Double, _ action: @escaping @MainActor (Take) -> Void) {
             let timer = Timer(fire: Date().addingTimeInterval(time - now), interval: 0, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self else { return }
-                    if self.now - time > 0.010 { self.validUntil = min(self.validUntil, time) }
+                    guard let self, self.cutAt == nil else { return }
                     action(self)
                 }
             }
@@ -458,6 +691,7 @@ enum SaveProfileDemo {
                 pressure: type == .leftMouseDown ? 1 : 0
             ) else { SaveProfileDemo.fail("could not make a mouse event") }
             window.sendEvent(event)
+            pressed = type == .leftMouseDown ? point : nil
         }
 
         /// One keystroke to the window, which hands it to the focused name
@@ -523,7 +757,7 @@ enum SaveProfileDemo {
         /// "+ Save" at the end of the pill strip: on the pills' row after the
         /// last pill, or alone on the next row when the strip wraps. Its
         /// dashed outline makes no solid run, so it is the drawn area there.
-        private func addButtonPoint() -> CGPoint {
+        private func addButtonPoint() -> CGPoint? {
             let px = Pixels(bitmap())
             let scale = SaveProfileDemo.renderScale
             let minimum = Int(30 * scale)
@@ -533,7 +767,7 @@ enum SaveProfileDemo {
             while y < px.height, px.runs(y, minimum: minimum).count >= 2 { y += 1 }
             let bottom = y - 1
             guard top < px.height, let lastPill = px.runs(min(top + Int(2 * scale), bottom), minimum: minimum).last else {
-                SaveProfileDemo.fail("could not find the profile pills")
+                return nil
             }
             let padding = Int(Design.Spacing.l * scale)
             // Same row, right of the last pill.
@@ -548,7 +782,7 @@ enum SaveProfileDemo {
                 while y < px.height, !px.rowIsBlank(y, in: columns) { y += 1 }
                 box = bounds(px, rows: bandTop...(y - 1), columns: columns)
             }
-            guard let box, box.width > 30 * scale else { SaveProfileDemo.fail("could not find + Save") }
+            guard let box, box.width > 30 * scale else { return nil }
             return CGPoint(x: box.maxX / scale - 14, y: box.midY / scale + 1)
         }
 
@@ -557,8 +791,11 @@ enum SaveProfileDemo {
         /// (as in the screenshots); it is found by layout instead. Down a
         /// column just inside the right padding, the first filled control is
         /// the name field and the second the Cancel and Save row, where the
-        /// rightmost button is Save.
-        private func saveButtonPoint() -> CGPoint {
+        /// rightmost button is Save. Nil until the form is there with its name
+        /// field focused: before that the second one is a display card, much
+        /// wider than a button, and keys would go nowhere.
+        private func saveButtonPoint() -> CGPoint? {
+            guard window.firstResponder is NSTextView else { return nil }
             let px = Pixels(bitmap())
             let scale = SaveProfileDemo.renderScale
             let column = px.width - Int((Design.Spacing.l + 6) * scale)
@@ -571,14 +808,12 @@ enum SaveProfileDemo {
                 // A control, not a hairline or a letter's stroke.
                 if y - begin >= Int(14 * scale) { bands.append(begin...(y - 1)) }
             }
-            guard bands.count == 2 else { SaveProfileDemo.fail("could not find the form's Save button") }
+            guard bands.count == 2 else { return nil }
             let row = (bands[1].lowerBound + bands[1].upperBound) / 2
             var left = column, right = column
             while left > 0, px.differs(left - 1, row) { left -= 1 }
             while right < px.width - 1, px.differs(right + 1, row) { right += 1 }
-            guard right - left > Int(30 * scale), right - left < Int(90 * scale) else {
-                SaveProfileDemo.fail("the form's Save button is \(right - left) px wide; expected one small button")
-            }
+            guard right - left > Int(30 * scale), right - left < Int(90 * scale) else { return nil }
             return CGPoint(x: CGFloat(left + right) / 2 / scale + 6, y: CGFloat(row) / scale + 4)
         }
 
@@ -600,7 +835,7 @@ enum SaveProfileDemo {
 
     /// The popover with the pointer over it, cropped to the tallest the
     /// popover gets during the clip.
-    private static func compose(_ samples: [Sample], take: Take, into dir: URL) {
+    private static func compose(_ samples: [Sample], buttons: Buttons, scheme: ColorScheme, into dir: URL) {
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         } catch {
@@ -626,9 +861,9 @@ enum SaveProfileDemo {
             }
             let view = SaveStage(
                 popover: NSImage(cgImage: cropped, size: size),
-                pointer: Script.pointer(at: time, add: take.add, save: take.save),
+                pointer: Script.pointer(at: time, add: buttons.add, save: buttons.save),
                 pointerScale: Script.pointerScale(at: time),
-                scheme: take.scheme,
+                scheme: scheme,
                 size: size
             )
             let renderer = ImageRenderer(content: view)

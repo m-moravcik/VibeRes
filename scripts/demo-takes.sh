@@ -20,7 +20,8 @@
 #
 # The live takes (save, profile) play the popover in real time and replay
 # the take until every frame was sampled on time; on a fast Mac that is a few
-# minutes, mostly ProfileDemo.
+# minutes, mostly ProfileDemo. On a busy one it takes longer; if the takes
+# never cover the whole clip, the script stops and says what was missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
