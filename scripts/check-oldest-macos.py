@@ -225,7 +225,10 @@ def fetch_image(image):
 def delete_image(image):
     # An unfinished download is not the image, and any `tart delete` would
     # remove it with no way to resume.
-    if not image or not have_image(image):
+    if not image:
+        say("--delete: the check ended before it chose an image; nothing was deleted.")
+        return
+    if not have_image(image):
         say("--delete: there is no downloaded image to delete.")
         return
     done = subprocess.run(["tart", "delete", image], capture_output=True, text=True)
