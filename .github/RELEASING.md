@@ -243,7 +243,7 @@ pre-built binary, it needs its own Developer ID signature — and
 
 ## Before the tag
 
-Run these on the release change once it is on `main`, before any tag. They only check: nothing here signs, notarizes, publishes or changes the tap. Run the block as a script, not pasted into an interactive shell, and stop at the first failure.
+Run these on the release change once it is on `main`, before any tag. They only check: nothing here signs, notarizes, publishes or changes the tap. The block also tries the app on [the oldest supported macOS](#the-oldest-supported-macos). Run the block as a script, not pasted into an interactive shell, and stop at the first failure.
 
 ```bash
 #!/usr/bin/env bash
@@ -271,6 +271,7 @@ python3 scripts/check-dependency-advisories.py || fail "the dependency advisory 
 python3 -m unittest discover -s scripts/tests || fail "the scripts' unit tests failed"
 make test || fail "make test failed"
 scripts/check-localisation.sh || fail "the localisation check failed"
+python3 scripts/check-oldest-macos.py || fail "the app did not pass on the oldest supported macOS, or could not be tried there"
 make app || fail "make app failed"
 BUILD_DIR="$(xcodebuild -project VibeRes.xcodeproj -scheme VibeRes -showBuildSettings 2>/dev/null | awk -F= '/ BUILD_DIR =/{print $2}' | tr -d ' ')"
 APP_PLIST="$BUILD_DIR/Release/VibeRes.app/Contents/Info.plist"
@@ -280,6 +281,20 @@ echo "before the tag: all checks passed for $VERSION ($BUILD)"
 ```
 
 The advisory check reads the pinned Sparkle version from `project.yml` and asks GitHub for its advisories; set `GITHUB_TOKEN` for a higher rate limit. It exits non-zero on any hit, on any advisory it cannot evaluate, and on a feed it cannot read. A non-zero exit stops the release. It is not a warning to skip.
+
+### The oldest supported macOS
+
+`scripts/check-oldest-macos.py` builds the checkout and tries it on macOS 15 Sequoia in a virtual machine without a window: the unit tests, the CLI with a resolution change and its restore, the offscreen screenshots, and the real app (change, Keep, the countdown running out, Revert, and a change made while the popover is open). It clicks and changes resolutions only inside that virtual machine; on the Mac that runs it, it only builds. It exits non-zero when a test fails, when the tests do not run, when the app crashes, or when the popover is not under its menu bar icon after a change. A non-zero exit stops the release.
+
+It needs:
+
+- an Apple silicon Mac with Xcode, XcodeGen and [Tart](https://github.com/openai/tart) (`brew install openai/tools/tart`);
+- 4 GB of free memory for the virtual machine, and no more than one other virtual machine running (macOS allows two);
+- the image `ghcr.io/cirruslabs/macos-sequoia-base`. If it is missing, the script downloads it: 25.5 GB, about 31 GB on disk, and 39 GB must be free. `python3 scripts/check-oldest-macos.py --delete` removes it again afterwards.
+
+Each run works on a fresh copy of the image and deletes it at the end. Logs, the app's readings and the pictures are in `build/oldest-macos/results`. The virtual machine has one plain display, so this says nothing about Retina, several displays, variable refresh or Intel.
+
+When the app's minimum macOS changes, add the matching image to `IMAGES` in the script.
 
 The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Nothing before this point is published. The tag is pushed only after the team approves the release (see below).
 
