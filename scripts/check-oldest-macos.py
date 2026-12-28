@@ -45,6 +45,8 @@ IMAGE_GB = 31
 RUN_GB = 8
 MEMORY_MB = 4096
 DISPLAY = "1920x1200"
+# Short of space, `tart pull` and `tart clone` silently delete other images.
+TART_ENV = {"TART_NO_AUTO_PRUNE": "1"}
 
 # The GUI steps in order: the display mode each must end in, and whether the
 # Keep button must be showing (None: the step does not say).
@@ -87,7 +89,8 @@ def judge_unit(log, status):
 
 def judge_cli(log):
     calls = re.findall(r"^\$ viberes (.*)\n((?:(?!\$ ).*\n)*?)\[exit (\d+)\]$", log, re.M)
-    # The command, and what its output must name (None: it must be refused).
+    # The command, and what its output must name (None: it must report another
+    # size than asked and exit non-zero).
     expected = [
         ("set 1 1920x1200", ""), ("list", ""), ("modes 1", "1600x1000"),
         ("current 1", "1920x1200"), ("profile save Before", ""),
@@ -101,7 +104,7 @@ def judge_cli(log):
     for (command, output, status), (_, needed) in zip(calls, expected):
         if needed is None:
             if status == "0":
-                failures.append(f"CLI accepted `viberes {command}`")
+                failures.append(f"CLI `viberes {command}` exited 0 instead of reporting another size")
         elif status != "0":
             failures.append(f"CLI `viberes {command}` exited {status}: {output.strip()[:200]}")
         elif needed not in output:
@@ -217,6 +220,19 @@ def fetch_image(image):
     insecure = ["--insecure"] if re.match(r"(127\.0\.0\.1|localhost)[:/]", image) else []
     if subprocess.run(["tart", "pull", *insecure, image]).returncode:
         raise SetupError(f"tart pull {image} failed; run again and it continues where it stopped")
+
+
+def delete_image(image):
+    # An unfinished download is not the image, and any `tart delete` would
+    # remove it with no way to resume.
+    if not image or not have_image(image):
+        say("--delete: there is no downloaded image to delete.")
+        return
+    done = subprocess.run(["tart", "delete", image], capture_output=True, text=True)
+    if done.returncode:
+        say(f"warning: could not delete the image {image}: {done.stderr.strip()}")
+    else:
+        say(f"Deleted the image {image}.")
 
 
 def xcodebuild(log, scheme, configuration, *arguments):
@@ -357,6 +373,7 @@ def main():
     parser.add_argument("--delete", action="store_true",
                         help="remove the downloaded image afterwards")
     delete = parser.parse_args().delete
+    os.environ.update(TART_ENV)
 
     def interrupted(number, _):
         raise KeyboardInterrupt
@@ -383,9 +400,8 @@ def main():
         say("error: interrupted; nothing was checked")
         return 2
     finally:
-        if delete and image:
-            subprocess.run(["tart", "delete", image], capture_output=True)
-            say(f"Deleted the image {image}.")
+        if delete:
+            delete_image(image)
 
     say("")
     for name, failures in results.items():

@@ -4,9 +4,7 @@
 //
 //   ax <bundle id> menu                  click the status item
 //   ax <bundle id> press <label> [role]  AXPress the first match
-//   ax <bundle id> click <label> [role]  mouse click on the first match
 //   ax <bundle id> frames                "icon=x,y,WxH window=x,y,WxH keep=yes"
-//   ax <bundle id> dump                  the accessibility tree
 import AppKit
 import ApplicationServices
 
@@ -16,10 +14,13 @@ func attr(_ e: AXUIElement, _ n: String) -> AnyObject? {
 }
 func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, "AXChildren") as? [AXUIElement]) ?? [] }
 func role(_ e: AXUIElement) -> String { attr(e, "AXRole") as? String ?? "?" }
-func frame(_ e: AXUIElement) -> CGRect {
+// nil when the position or size cannot be read: zeros would pass for a popover
+// under its icon.
+func frame(_ e: AXUIElement) -> CGRect? {
     var p = CGPoint.zero, s = CGSize.zero
-    if let v = attr(e, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
-    if let v = attr(e, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &s) }
+    guard let position = attr(e, "AXPosition"), let size = attr(e, "AXSize"),
+          AXValueGetValue(position as! AXValue, .cgPoint, &p),
+          AXValueGetValue(size as! AXValue, .cgSize, &s) else { return nil }
     return CGRect(origin: p, size: s)
 }
 func label(_ e: AXUIElement) -> String {
@@ -34,12 +35,10 @@ func find(_ e: AXUIElement, _ query: String, _ wanted: String?, _ depth: Int = 0
     for k in kids(e) { if let hit = find(k, query, wanted, depth + 1) { return hit } }
     return nil
 }
-func dump(_ e: AXUIElement, _ depth: Int) {
-    if depth > 14 { return }
-    print(String(repeating: "  ", count: depth) + "\(role(e)) [\(label(e))] \(text(frame(e)))")
-    kids(e).forEach { dump($0, depth + 1) }
+func text(_ r: CGRect?) -> String {
+    guard let r else { return "none" }
+    return "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width))x\(Int(r.height))"
 }
-func text(_ r: CGRect) -> String { "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width))x\(Int(r.height))" }
 func click(_ p: CGPoint) {
     for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?
@@ -52,6 +51,10 @@ func stop(_ message: String, _ code: Int32) -> Never {
     exit(code)
 }
 
+var isVirtual: Int32 = 0
+var isVirtualSize = MemoryLayout<Int32>.size
+sysctlbyname("kern.hv_vmm_present", &isVirtual, &isVirtualSize, nil, 0)
+guard isVirtual == 1 else { stop("refusing to run outside a virtual machine", 6) }
 let args = CommandLine.arguments
 guard args.count >= 3 else { stop("usage: ax <bundle id> <command>", 2) }
 guard AXIsProcessTrusted() else { stop("no accessibility permission in the guest", 3) }
@@ -65,25 +68,20 @@ let icon = attr(app, "AXExtrasMenuBar").flatMap { kids($0 as! AXUIElement).first
 
 switch args[2] {
 case "menu":
-    guard let icon else { stop("no status item", 4) }
-    let f = frame(icon)
+    guard let icon, let f = frame(icon) else { stop("no status item", 4) }
     click(CGPoint(x: f.midX, y: f.midY))
-case "press", "click":
+case "press":
     let wanted = args.count > 4 ? args[4] : nil
     guard args.count > 3, let e = windows.lazy.compactMap({ find($0, args[3], wanted) }).first else {
         stop("not found: \(args.dropFirst(3).joined(separator: " "))", 4)
     }
-    if args[2] == "click" {
-        click(CGPoint(x: frame(e).midX, y: frame(e).midY))
-    } else if AXUIElementPerformAction(e, "AXPress" as CFString) != .success {
+    if AXUIElementPerformAction(e, "AXPress" as CFString) != .success {
         stop("press failed: \(label(e))", 5)
     }
 case "frames":
     let keep = windows.contains { find($0, "Keep", "AXButton") != nil }
-    let window = windows.first.map { text(frame($0)) } ?? "none"
-    print("icon=\(icon.map { text(frame($0)) } ?? "none") window=\(window) keep=\(keep ? "yes" : "no")")
-case "dump":
-    windows.forEach { dump($0, 0) }
+    let window = text(windows.first.flatMap(frame))
+    print("icon=\(text(icon.flatMap(frame))) window=\(window) keep=\(keep ? "yes" : "no")")
 default:
     exit(2)
 }

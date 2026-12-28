@@ -3,6 +3,11 @@
 #   guest.sh <setup|unit|cli|shots|gui> [<source path of the build>]
 # It records what happened and judges nothing: scripts/check-oldest-macos.py
 # reads the files in out/ and decides.
+# It rewrites the app's settings and privacy grants and clicks: never on a Mac.
+if [[ $(sysctl -n kern.hv_vmm_present) != 1 ]]; then
+    echo "refusing to run outside a virtual machine" >&2
+    exit 2
+fi
 S="/Volumes/My Shared Files/share"; O="$S/out"; W=~/vr; V=$W/viberes; X=$W/ax
 B=sk.moravcik.VibeRes
 mkdir -p "$O" $W ~/Applications

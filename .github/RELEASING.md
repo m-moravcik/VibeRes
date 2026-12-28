@@ -282,6 +282,8 @@ echo "before the tag: all checks passed for $VERSION ($BUILD)"
 
 The advisory check reads the pinned Sparkle version from `project.yml` and asks GitHub for its advisories; set `GITHUB_TOKEN` for a higher rate limit. It exits non-zero on any hit, on any advisory it cannot evaluate, and on a feed it cannot read. A non-zero exit stops the release. It is not a warning to skip.
 
+The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Nothing before this point is published. The tag is pushed only after the team approves the release (see below).
+
 ### The oldest supported macOS
 
 `scripts/check-oldest-macos.py` builds the checkout and tries it on macOS 15 Sequoia in a virtual machine without a window: the unit tests, the CLI with a resolution change and its restore, the offscreen screenshots, and the real app (change, Keep, the countdown running out, Revert, and a change made while the popover is open). It clicks and changes resolutions only inside that virtual machine; on the Mac that runs it, it only builds. It exits non-zero when a test fails, when the tests do not run, when the app crashes, or when the popover is not under its menu bar icon after a change. A non-zero exit stops the release.
@@ -290,14 +292,11 @@ It needs:
 
 - an Apple silicon Mac with Xcode, XcodeGen and [Tart](https://github.com/openai/tart) (`brew install openai/tools/tart`);
 - 4 GB of free memory for the virtual machine, and no more than one other virtual machine running (macOS allows two);
-- the image `ghcr.io/cirruslabs/macos-sequoia-base`. If it is missing, the script downloads it: 25.5 GB, about 31 GB on disk, and 39 GB must be free. `python3 scripts/check-oldest-macos.py --delete` removes it again afterwards.
+- the image `ghcr.io/cirruslabs/macos-sequoia-base`. If it is missing, the script downloads it: 25.5 GB, about 31 GB on disk, and 39 GB must be free. `python3 scripts/check-oldest-macos.py --delete` removes it again after its own run. After the block above has passed, `tart delete ghcr.io/cirruslabs/macos-sequoia-base:latest` frees the space without another run.
 
 Each run works on a fresh copy of the image and deletes it at the end. Logs, the app's readings and the pictures are in `build/oldest-macos/results`. The virtual machine has one plain display, so this says nothing about Retina, several displays, variable refresh or Intel.
 
 When the app's minimum macOS changes, add the matching image to `IMAGES` in the script.
-
-The two bundle values must match `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Nothing before this point is published. The tag is pushed only after the team approves the release (see below).
-
 
 ## Preparing the release change
 

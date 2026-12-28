@@ -74,7 +74,10 @@ class AppReadings(unittest.TestCase):
         self.assertIn("app: not running any more at step changed-for-timeout (crashed or quit)", failures)
 
     def test_steps_that_did_not_run_fail(self):
-        self.assertEqual(len(oldest.judge_gui("")), len(oldest.GUI_STEPS))
+        steps = ["opened", "changed", "countdown-before-keep", "kept", "kept-after-countdown",
+                 "changed-for-timeout", "countdown-before-timeout", "timed-out",
+                 "changed-for-revert", "countdown-before-revert", "reverted", "changed-outside"]
+        self.assertEqual(oldest.judge_gui(""), [f"app: step {step} did not run" for step in steps])
 
 
 class UnitLog(unittest.TestCase):
