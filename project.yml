@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     MACOSX_DEPLOYMENT_TARGET: "15.0"
-    MARKETING_VERSION: "1.0.1"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "36"
     # Signing identity and team are intentionally NOT pinned here. Day-to-day
     # builds and CI sign ad-hoc (CODE_SIGN_IDENTITY="-"), which keeps the repo
