@@ -7,8 +7,8 @@
     <language>en</language>
     <item>
       <title>1.0.0</title>
-      <pubDate>Tue, 29 Dec 2026 15:12:05 +0000</pubDate>
-      <sparkle:version>35</sparkle:version>
+      <pubDate>Tue, 29 Dec 2026 23:53:41 +0000</pubDate>
+      <sparkle:version>36</sparkle:version>
       <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
@@ -21,17 +21,18 @@
 <li>During the safety countdown, Keep, the timeout, Revert and related changes act only on the displays of the running trial, including when a display wakes or is unplugged.</li>
 <li>Command line: <code>viberes current</code> with a display that is not connected prints an error and exits 1, instead of listing every display. <code>viberes set</code> exits 2 with a warning when it used a different mode than the one typed.</li>
 <li>Updates use Sparkle 2.11.1. Installing an update works as before, and the debug log no longer records Sparkle&#x27;s normal &quot;no update&quot; answer as an error.</li>
+<li>A stronger app icon: a thicker display frame and a pure white window, so it reads better at small sizes. The colors and the menu bar icon are unchanged.</li>
 </ul>
 <p>Signed with an Apple Developer ID and notarized by Apple. Requires macOS 15 or later.</p>
       ]]></description>
       <enclosure url="https://github.com/m-moravcik/VibeRes/releases/download/v1.0.0/VibeRes-1.0.0.zip"
-                 sparkle:edSignature="Qg3dQsR77qziF1x6F0URkAcnHdSyRkXq42/ZO8kOc719MM8BpLeG7RFYJKP24ElA9hIzHB/AMAgI0rz7rCq/Dw=="
-                 length="3832447"
+                 sparkle:edSignature="Nfhd43PR1w/tMTSim5x1HobzfA/u+/h9oxFf3AcoZfUxCIQQp+FF5w7CNQjCac3weI5lHwa68kv1iPpJxriYDA=="
+                 length="3747305"
                  type="application/octet-stream" />
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Bm3+3i6pveWuhKsf3kAdBqxm2AonS7nscuuxinCb2fcPTOODAkQncHNGpYkox8AJKkQoR+biFfycvcqNw9XUDw==
-length: 2910
+edSignature: ePw1kmMKKbDENeD+mfAKM69JvYkv/1VCehhsLJAtD5330QmhddJ2pD8e5qvyffT8dccbrQgi2CKWn9u4xikGDQ==
+length: 3072
 -->
