@@ -248,7 +248,7 @@ Run these on the release change once it is on `main`, before any tag. They only 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION=1.0.0   # the release being cut
+VERSION=1.0.1   # the release being cut
 fail() { echo "error: $*" >&2; exit 1; }
 
 [ "$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' project.yml)" = "$VERSION" ] || fail "MARKETING_VERSION in project.yml is not $VERSION"

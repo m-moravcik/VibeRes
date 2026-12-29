@@ -52,8 +52,8 @@ the README does.
 |---|---|
 | `media/*-v2*.mp4` and `media/*-v3*.mp4` (hero and the Displays tab, from VibeRes 0.14.0), their posters and `media/switch-{before,after}-v2*.webp` | `scripts/demo-takes.sh`, then `scripts/website-media.sh build/demo-takes`: the app's own harnesses (`VibeRes/Preview/`) on two example displays, set up like a 14-inch MacBook Pro's built-in screen and a 27-inch 4K monitor. The resolution switch is MotionDemo at 4x; the profile loop (hero and the Displays tab) and Save profile are live takes of the real popover at 3x. The stills are frames of the switch at 7.2 s and 3.2 s, shown instead of the clip with Reduce Motion |
 | `shots/menu-v2-*.webp` | the menu in the page's menu bar: `root-light.png` and `root-dark.png` from the same `scripts/demo-takes.sh` (ScreenshotHarness at 4x) as lossless WebP, 1200 px for 300 points, enough for the 318 px it gets on a 3x phone |
-| `icons/*` | `docs/screenshots/icon.png`; `icon-512.webp` for the About icon (96 px, 288 px on a 3x phone) |
-| `og-viberes.png` | the share image, rendered from `docs/og-image.html` (app icon, name, headline and `docs/screenshots/root-v3-light.png`); a new file name when it changes, so link previews fetch it again |
+| `icons/*` | `docs/screenshots/icon.png`, resized; a new file name when it changes; `icon-512-v2.webp` for the About icon (96 px, 288 px on a 3x phone) |
+| `og-viberes-v2.png` | the share image, rendered from `docs/og-image.html` (app icon, name, headline and `docs/screenshots/root-v3-light.png`); a new file name when it changes, so link previews fetch it again |
 | `apps/*-256.webp` | the icons of Eject Guard and ClipShot, from their repos (512 px), at 256 px for the 64 px Dock on a 3x phone |
 | `devices/*.webp` | Apple product bezels (iMac M4 24-inch Purple, MacBook Pro M5 14-inch Silver and Space Black) from https://developer.apple.com/design/resources/#product-bezels, resized only. Not in the repository (below) |
 
