@@ -6,29 +6,32 @@
     <description>Updates for VibeRes</description>
     <language>en</language>
     <item>
-      <title>0.14.0</title>
-      <pubDate>Mon, 16 Nov 2026 17:40:09 +0000</pubDate>
-      <sparkle:version>34</sparkle:version>
-      <sparkle:shortVersionString>0.14.0</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <title>1.0.0</title>
+      <pubDate>Tue, 29 Dec 2026 15:12:05 +0000</pubDate>
+      <sparkle:version>35</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
 <ul>
-<li>New Apply Profile action in Shortcuts. Pick one of your saved profiles and it applies just like its pill or its global shortcut, then says what happened. If none of the profile&#x27;s displays is connected, or every switch fails, the action fails so your Shortcut can react.</li>
-<li>Revert now also takes back what Shortcuts changed. Apply Profile and Set Display Resolution are remembered like a click in the popover, so Revert in the popover, or its shortcut, undoes them.</li>
-<li>Sizes and refresh rates look the same everywhere: the display list, both profile forms, the notes after applying, the hover preview, the &quot;Keep this resolution?&quot; row and Revert all write &quot;2 560 × 1 440 · 60 Hz&quot;, in every language.</li>
-<li>If a saved shortcut cannot be turned on when VibeRes starts, for example because another app already uses it, the popover now shows a quiet note pointing to Settings &gt; Shortcuts. You can dismiss it.</li>
-<li>Two identical monitors saved at different sizes are no longer guessed at. macOS cannot tell them apart, so VibeRes leaves them unchanged and says so, in the preview and after applying. Identical monitors saved at the same size and rate apply as before.</li>
+<li>The first stable release. VibeRes is the polished core: switch a display&#x27;s resolution and refresh rate from the menu bar, profiles, shortcuts, Revert, and the command line tool, with the safety countdown on by default for new installs.</li>
+<li>The profile catalog holds up to 200 profiles across all of them. A 201st is refused with a message that names the limit, in the app and in <code>viberes profile save</code>.</li>
+<li>An &quot;any external&quot; profile keeps its refresh-rate ceiling. A profile set to 30 Hz no longer picks 60 Hz, in apply and in the preview. A display with no mode within the limit is skipped, and the reason is shown.</li>
+<li>A profile whose display already runs the closest available mode, rather than the one it asks for, now reports that, and <code>viberes profile apply</code> exits 2.</li>
+<li>Revert is safer. In the app, a mode change is refused when the display&#x27;s current mode cannot be read after one re-read, so Revert never restores a mode it cannot confirm. A profile leaves a display whose current mode cannot be read alone. <code>viberes set</code> does not use the app&#x27;s Revert history. Older Revert history is kept.</li>
+<li>During the safety countdown, Keep, the timeout, Revert and related changes act only on the displays of the running trial, including when a display wakes or is unplugged.</li>
+<li>Command line: <code>viberes current</code> with a display that is not connected prints an error and exits 1, instead of listing every display. <code>viberes set</code> exits 2 with a warning when it used a different mode than the one typed.</li>
+<li>Updates use Sparkle 2.11.1. Installing an update works as before, and the debug log no longer records Sparkle&#x27;s normal &quot;no update&quot; answer as an error.</li>
 </ul>
-<p>Signed with an Apple Developer ID and notarized by Apple. Requires macOS 26 or later.</p>
+<p>Signed with an Apple Developer ID and notarized by Apple. Requires macOS 15 or later.</p>
       ]]></description>
-      <enclosure url="https://github.com/m-moravcik/VibeRes/releases/download/v0.14.0/VibeRes-0.14.0.zip"
-                 sparkle:edSignature="7LD9B8n+vWE4t6zUIVLA4WYzwpH5EXYb1Z8F0SfTlT5KeL5dk0h0lwyxbf7cV6XbaVPFLk7dZ6seV425dliNAA=="
-                 length="4945608"
+      <enclosure url="https://github.com/m-moravcik/VibeRes/releases/download/v1.0.0/VibeRes-1.0.0.zip"
+                 sparkle:edSignature="Qg3dQsR77qziF1x6F0URkAcnHdSyRkXq42/ZO8kOc719MM8BpLeG7RFYJKP24ElA9hIzHB/AMAgI0rz7rCq/Dw=="
+                 length="3832447"
                  type="application/octet-stream" />
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Gh2F1dAtvDoHN6zCx14h0oOan2uvmCQWPznjr1bqBMvPk7w7BsegHy+Y9ou1JRo9n7fliilBBciys1Zod3fbBg==
-length: 2342
+edSignature: Bm3+3i6pveWuhKsf3kAdBqxm2AonS7nscuuxinCb2fcPTOODAkQncHNGpYkox8AJKkQoR+biFfycvcqNw9XUDw==
+length: 2910
 -->
