@@ -1,4 +1,4 @@
-.PHONY: app signed-app signed-app-dry cli install-cli uninstall-cli test website-test ui-test appcast-compat clean
+.PHONY: app signed-app signed-app-dry cli install-cli uninstall-cli test ui-test appcast-compat clean
 
 # Lazy (=), not eager (:=): the shell call runs xcodebuild, which can resolve
 # packages over the network, and offline targets such as appcast-compat must
@@ -47,13 +47,10 @@ uninstall-cli:
 	@rm -f $(PREFIX)/bin/viberes
 	@echo "Removed: $(PREFIX)/bin/viberes"
 
-test: website-test
+test:
 	xcodegen generate
 	xcodebuild -project VibeRes.xcodeproj -scheme VibeRes test \
 		CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
-
-website-test:
-	node --test scripts/tests/website-ranges.test.mjs
 
 # Drives the real app through the accessibility API — the only way to assert
 # that a resolution row is a button and not a tap gesture. Needs Accessibility

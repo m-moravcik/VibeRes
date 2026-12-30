@@ -12,7 +12,7 @@
 const APEX = "viberes.app";
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.hostname === "www." + APEX) {
@@ -26,7 +26,7 @@ export default {
 
     const range = request.headers.get("Range");
     if (range && request.method === "GET" && response.status === 200 && !response.headers.has("Content-Encoding")) {
-      response = await withRange(request, response, range, ctx);
+      response = await withRange(request, response, range);
     } else if (response.status === 200 && !response.headers.has("Content-Encoding")) {
       response = new Response(response.body, response);
       response.headers.set("Accept-Ranges", "bytes");
@@ -42,7 +42,7 @@ export default {
 
 // One range, "bytes=a-b", "bytes=a-" or "bytes=-n". Anything else (several
 // ranges, a stale If-Range) gets the whole file, which is always allowed.
-async function withRange(request, response, header, ctx) {
+async function withRange(request, response, header) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   const ifRange = request.headers.get("If-Range");
   if (!match || (match[1] === "" && match[2] === "") ||
@@ -50,10 +50,8 @@ async function withRange(request, response, header, ctx) {
     return response;
   }
 
-  const length = response.headers.get("Content-Length");
-  const knownLength = length && /^\d+$/.test(length) && Number.isSafeInteger(Number(length));
-  const buffered = knownLength && response.body ? null : await response.arrayBuffer();
-  const size = buffered ? buffered.byteLength : Number(length);
+  const body = await response.arrayBuffer();
+  const size = body.byteLength;
   let start;
   let end;
   if (match[1] === "") {
@@ -67,33 +65,11 @@ async function withRange(request, response, header, ctx) {
   const headers = new Headers(response.headers);
   headers.set("Accept-Ranges", "bytes");
   if (start >= size || start > end) {
-    if (!buffered && response.body) await response.body.cancel();
     headers.set("Content-Range", "bytes */" + size);
     headers.delete("Content-Length");
     return new Response(null, { status: 416, headers });
   }
   headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
   headers.set("Content-Length", String(end - start + 1));
-  if (buffered) return new Response(buffered.slice(start, end + 1), { status: 206, headers });
-  const reader = response.body.getReader();
-  let offset = 0;
-  const body = new ReadableStream({
-    async pull(controller) {
-      while (offset <= end) {
-        const { value, done } = await reader.read();
-        if (done) { controller.close(); return; }
-        const chunkStart = offset;
-        offset += value.byteLength;
-        if (offset > start) {
-          controller.enqueue(value.subarray(Math.max(0, start - chunkStart), Math.min(value.byteLength, end + 1 - chunkStart)));
-          if (offset > end) { controller.close(); await reader.cancel(); }
-          return;
-        }
-      }
-    },
-    cancel(reason) { return reader.cancel(reason); },
-  });
-  const fixed = new FixedLengthStream(end - start + 1);
-  ctx.waitUntil(body.pipeTo(fixed.writable));
-  return new Response(fixed.readable, { status: 206, headers });
+  return new Response(body.slice(start, end + 1), { status: 206, headers });
 }
