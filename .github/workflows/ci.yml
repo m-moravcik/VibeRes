@@ -30,6 +30,9 @@ jobs:
       - name: Install build tools
         run: brew install xcodegen xcbeautify
 
+      - name: Run website tests
+        run: make website-test
+
       - name: Generate Xcode project
         run: xcodegen generate
 

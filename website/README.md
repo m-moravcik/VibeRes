@@ -15,6 +15,8 @@ Preview it locally (the devices stay empty without the bezels, see below):
 python3 -m http.server 8731 --directory website   # http://127.0.0.1:8731/
 ```
 
+Run `make website-test` to check byte-range handling against a website video.
+
 ## Hosting
 
 Cloudflare Pages, project `viberes`, Direct Upload. `scripts/stage-website.sh`
