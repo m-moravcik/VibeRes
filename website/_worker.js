@@ -50,8 +50,10 @@ async function withRange(request, response, header) {
     return response;
   }
 
-  const body = await response.arrayBuffer();
-  const size = body.byteLength;
+  const length = response.headers.get("Content-Length");
+  if (!response.body || !length || !/^\d+$/.test(length)) return response;
+  const size = Number(length);
+  if (!Number.isSafeInteger(size)) return response;
   let start;
   let end;
   if (match[1] === "") {
@@ -65,11 +67,30 @@ async function withRange(request, response, header) {
   const headers = new Headers(response.headers);
   headers.set("Accept-Ranges", "bytes");
   if (start >= size || start > end) {
+    await response.body.cancel();
     headers.set("Content-Range", "bytes */" + size);
     headers.delete("Content-Length");
     return new Response(null, { status: 416, headers });
   }
   headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
   headers.set("Content-Length", String(end - start + 1));
-  return new Response(body.slice(start, end + 1), { status: 206, headers });
+  const reader = response.body.getReader();
+  let offset = 0;
+  const body = new ReadableStream({
+    async pull(controller) {
+      while (offset <= end) {
+        const { value, done } = await reader.read();
+        if (done) { controller.close(); return; }
+        const chunkStart = offset;
+        offset += value.byteLength;
+        if (offset > start) {
+          controller.enqueue(value.subarray(Math.max(0, start - chunkStart), Math.min(value.byteLength, end + 1 - chunkStart)));
+          if (offset > end) { controller.close(); await reader.cancel(); }
+          return;
+        }
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); },
+  });
+  return new Response(body, { status: 206, headers });
 }

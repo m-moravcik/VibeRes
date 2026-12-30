@@ -49,7 +49,7 @@ rendering scripts. The presentation film is a separate illustrative production.
 
 | File | Source |
 |---|---|
-| `media/viberes-presentation-v3.mp4` and `media/viberes-presentation-v3-poster.png` | The VibeRes presentation film and its poster, with illustrative scenes and app demonstrations. It plays only when requested, with sound and native controls. |
+| `media/viberes-presentation-v3.mp4` and `media/viberes-presentation-v3-poster.webp` | The VibeRes presentation film and its poster, with illustrative scenes and app demonstrations. It plays only when requested, with sound and native controls. |
 | `media/*-v2*.mp4` and `media/*-v3*.mp4` (hero and the Displays tab, from VibeRes 0.14.0), their posters and `media/switch-{before,after}-v2*.webp` | `scripts/demo-takes.sh`, then `scripts/website-media.sh build/demo-takes`: the app's own harnesses (`VibeRes/Preview/`) on two example displays, set up like a 14-inch MacBook Pro's built-in screen and a 27-inch 4K monitor. The resolution switch is MotionDemo at 4x; the profile loop (hero and the Displays tab) and Save profile are live takes of the real popover at 3x. The stills are frames of the switch at 7.2 s and 3.2 s, shown instead of the clip with Reduce Motion |
 | `shots/menu-v2-*.webp` | the menu in the page's menu bar: `root-light.png` and `root-dark.png` from the same `scripts/demo-takes.sh` (ScreenshotHarness at 4x) as lossless WebP, 1200 px for 300 points, enough for the 318 px it gets on a 3x phone |
 | `icons/*` | `docs/screenshots/icon.png`, resized; a new file name when it changes; `icon-512-v2.webp` for the About icon (96 px, 288 px on a 3x phone) |
