@@ -327,6 +327,9 @@ h1 {
 .section-lede.center { margin: 0 auto clamp(32px, 5vw, 56px); }
 .prose p { color: var(--muted); max-width: 34em; }
 
+.presentation { text-align: center; }
+.presentation-video { width: min(100%, 480px); margin: 32px auto 0; border-radius: 12px; background: #000; }
+
 /* Menu tour */
 .menu-tour { display: grid; gap: clamp(32px, 5vw, 72px); align-items: start; }
 @media (min-width: 960px) { .menu-tour { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; } }
